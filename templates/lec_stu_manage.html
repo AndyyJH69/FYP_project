@@ -1,0 +1,1472 @@
+{% extends "base.html" %}
+{% block title %}Student Management - Lecturer{% endblock %}
+
+{% block content %}
+<!-- Top Header -->
+<header class="top-header">
+  <div class="search-container">
+    <i class="fas fa-search search-icon"></i>
+    <input type="text" class="search-input" placeholder="Search ..." id="globalSearch">
+  </div>
+
+  <div class="user-section">
+    <button class="notification-btn">
+      <i class="fas fa-bell"></i>
+    </button>
+
+    <div class="user-profile">
+      <div class="user-avatar">
+        {% if current_user.profile_pic %}
+        <img src="{{ url_for('static', filename='/uploads/profile_pictures/' + current_user.profile_pic) }}"
+          alt="Profile Picture">
+        {% else %}
+        {{ current_user.username[0].upper() if current_user and current_user.username else 'X' }}
+        {% endif %}
+      </div>
+      <div class="user-info">
+        <h4>{{ current_user.username if current_user else 'Dr. Johnson' }}</h4>
+        <p>Senior Lecturer</p>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="dashboard-wrapper">
+  <!-- Lecturer Sidebar Navigation -->
+  <aside class="sidebar">
+    <div class="logo-section">
+      <div class="logo-icon">
+        <i class="fas fa-chalkboard-teacher"></i>
+      </div>
+    </div>
+
+    <nav class="nav-menu">
+      <a href="/lecturer/dashboard" class="nav-link">
+        <i class="fas fa-home"></i>
+        Dashboard
+      </a>
+      <a href="/lecturer/course-management" class="nav-link">
+        <i class="fas fa-book"></i>
+        Course Management
+      </a>
+      <a href="/lecturer/student-management" class="nav-link active">
+        <i class="fas fa-users"></i>
+        Student Management
+      </a>
+      <a href="/lecturer/session" class="nav-link">
+        <i class="fas fa-video"></i>
+        Live Sessions
+      </a>
+      <a href="/lecturer/quiz-management" class="nav-link">
+        <i class="fas fa-question-circle"></i>
+        Quiz Management
+      </a>
+      <a href="/lecturer/practice" class="nav-link">
+        <i class="fas fa-dumbbell"></i>
+        Question Bank
+      </a>
+      <a href="/lecturer/report" class="nav-link">
+        <i class="fas fa-chart-line"></i>
+        Reports & Analytics
+      </a>
+      <a href="/lecturer/profile" class="nav-link">
+        <i class="fas fa-user"></i>
+        Profile
+      </a>
+      <a href="#" class="nav-link" onclick="confirmLogout(event)">
+        <i class="fas fa-sign-out-alt"></i>
+        Logout
+      </a>
+    </nav>
+  </aside>
+
+  <!-- Main Content Area -->
+  <div class="main-area">
+    <!-- Page Header -->
+    <div class="page-header">
+      <div class="header-content">
+        <h1 class="page-title">Student Management</h1>
+        <p class="page-subtitle">Manage students, enrollments, and academic records</p>
+      </div>
+      <div class="header-actions">
+        <button class="btn btn-secondary" onclick="studentManager.showBulkActions()">
+          <i class="fas fa-layer-group"></i>
+          Bulk Actions
+        </button>
+        <button class="btn btn-outline" onclick="studentManager.exportSelectedStudents()">
+          <i class="fas fa-download"></i>
+          Export
+        </button>
+        <button class="btn btn-primary" onclick="studentManager.openAddStudentModal()">
+          <i class="fas fa-plus"></i>
+          Add New Student
+        </button>
+      </div>
+    </div>
+
+    <!-- Filter Controls -->
+    <div class="filter-controls-container">
+      <div class="filter-left">
+        <div class="class-selector">
+          <label for="classSelect">Select Programme</label>
+          <select id="classSelect" class="form-select">
+            <option value="All">All</option>
+            {% for p in programmes %}
+            <option value="{{ p.programmeID }}">{{ p.programmeName }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="status-selector">
+          <label for="statusFilter">Status</label>
+          <select id="statusFilter" class="form-select">
+            <option value="">All Status</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="filter-right">
+        <div class="table-search">
+          <input type="text" class="table-search-input" placeholder="Search students..." id="tableSearch">
+        </div>
+        <div class="view-options">
+          <button class="btn btn-outline btn-sm" onclick="studentManager.refreshData()">
+            <i class="fas fa-sync-alt"></i>
+            Refresh
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Students Table -->
+    <div class="table-container">
+      <div class="table-header">
+        <div class="table-title">
+          <h3>Students List</h3>
+          <span class="student-count" id="displayedCount">0 students</span>
+        </div>
+        <div class="bulk-selection">
+          <label class="checkbox-label">
+            <input type="checkbox" id="selectAllStudents">
+            <span>Select All</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="table-wrapper">
+        <table class="students-table" id="studentsTable">
+          <thead>
+            <tr>
+              <th>
+                <input type="checkbox" id="selectAllHeader">
+              </th>
+              <th>#</th>
+              <th>Student Name</th>
+              <th>Email</th>
+              <th>Programme</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="studentsTableBody">
+            <!-- Students will be populated here by JavaScript -->
+          </tbody>
+        </table>
+
+        <!-- Loading State -->
+        <div class="loading-state" id="loadingState" style="display: none;">
+          <div class="loading-spinner"></div>
+          <p>Loading students...</p>
+        </div>
+
+        <!-- Empty State -->
+        <div class="empty-state" id="emptyState" style="display: none;">
+          <div class="empty-icon">
+            <i class="fas fa-users"></i>
+          </div>
+          <h3>No Students Found</h3>
+          <p>No students match your current filters.</p>
+          <button class="btn btn-primary" onclick="studentManager.openAddStudentModal()">
+            <i class="fas fa-plus"></i>
+            Add First Student
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pagination -->
+    <div class="pagination-container" id="paginationContainer">
+      <div class="pagination-info">
+        <span id="paginationInfo">Showing 1-10 of 25 students</span>
+      </div>
+      <div class="pagination-controls" id="paginationControls">
+        <!-- Pagination buttons will be added by JavaScript -->
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Student Modal -->
+<div id="addStudentModal" class="modal">
+  <div class="modal-content modal-large">
+    <div class="modal-header">
+      <h2><i class="fas fa-user-plus"></i> Add New Student</h2>
+      <button class="modal-close" onclick="studentManager.closeAddStudentModal()">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
+    <form id="addStudentForm" class="modal-form">
+      <div class="form-steps">
+        <div class="step-indicator">
+          <div class="step active" data-step="1">1</div>
+          <div class="step" data-step="2">2</div>
+        </div>
+      </div>
+
+      <div class="form-step active" data-step="1">
+        <h3>Basic Information</h3>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="addStudentId">Student ID (Auto Gnerated)</label>
+            <input type="text" id="addStudentId" name="student_id" readonly
+              placeholder="Will be generated automatically" style="background-color: #f5f5f5; cursor: not-allowed;">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="addFullName">Full Name *</label>
+            <input type="text" id="addFullName" name="username" required placeholder="Enter student's full name">
+          </div>
+          <div class="form-group">
+            <label for="addLastName">Temporary Password</label>
+            <input type="text" id="tempPass" name="tempPass" value="abc123" readonly>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="addEmail">Email *</label>
+            <input type="email" id="addEmail" name="email" required placeholder="student@university.edu">
+          </div>
+          <div class="form-group">
+            <label for="addPhone">Phone</label>
+            <input type="tel" id="addPhone" name="phone" placeholder="+60 12-345 6789">
+          </div>
+        </div>
+      </div>
+
+      <div class="form-step" data-step="2">
+        <h3>Academic Information</h3>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="addMajor">Major/Course *</label>
+            <select id="addMajor" name="major" required>
+              <option value="">Select Programme</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="addAcademicYear">Intake Year *</label>
+          <select id="addAcademicYear" name="intake_year" required>
+            <option value="">Select Year</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <div class="step-navigation">
+          <button type="button" class="btn btn-secondary" id="prevStepBtn" onclick="studentManager.previousStep()"
+            style="display: none;">
+            <i class="fas fa-arrow-left"></i> Previous
+          </button>
+          <button type="button" class="btn btn-primary" id="nextStepBtn" onclick="studentManager.nextStep()">
+            Next <i class="fas fa-arrow-right"></i>
+          </button>
+          <button type="submit" class="btn btn-success" id="submitAddBtn" style="display: none;">
+            <i class="fas fa-save"></i> Add Student
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit Student Modal -->
+<div id="editStudentModal" class="modal">
+  <div class="modal-content modal-large">
+    <div class="modal-header">
+      <h2><i class="fas fa-user-edit"></i> Edit Student</h2>
+      <button class="modal-close" onclick="studentManager.closeEditStudentModal()">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
+    <form id="editStudentForm" class="modal-form">
+      <input type="hidden" id="editStudentDbId" name="id">
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="editStudentId">Student ID *</label>
+          <input type="text" id="editStudentId" name="student_id" required readonly>
+        </div>
+        <div class="form-group">
+          <label for="editStatus">Status *</label>
+          <select id="editStatus" name="status" required>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="editFullName">Full Name *</label>
+          <input type="text" id="editFullName" name="username" required>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="editEmail">Email *</label>
+          <input type="email" id="editEmail" name="email" required>
+        </div>
+        <div class="form-group">
+          <label for="editPhone">Phone</label>
+          <input type="tel" id="editPhone" name="phone">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="editMajor">Major/Course *</label>
+          <select id="editMajor" name="major" required>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="editAcademicYear">Academic Year</label>
+          <select id="editAcademicYear" name="academic_year">
+          </select>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="studentManager.closeEditStudentModal()">
+          <i class="fas fa-times"></i> Cancel
+        </button>
+        <button type="submit" class="btn btn-primary">
+          <i class="fas fa-save"></i> Update Student
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- View Student Modal -->
+<div id="viewStudentModal" class="modal">
+  <div class="modal-content modal-large">
+    <div class="modal-header">
+      <h2><i class="fas fa-user"></i> Student Details</h2>
+      <button class="modal-close" onclick="studentManager.closeViewStudentModal()">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <div class="student-profile">
+        <div class="profile-header">
+          <div class="profile-avatar" id="viewStudentAvatar">
+          </div>
+          <div class="profile-info">
+            <h3 id="viewStudentName">Student Name</h3>
+            <p id="viewStudentId">0000000</p>
+            <span class="status-badge" id="viewStudentStatus">Active</span>
+          </div>
+        </div>
+
+        <div class="profile-details">
+          <div class="detail-section">
+            <h4>Personal Information</h4>
+            <div class="detail-grid">
+              <div class="detail-item">
+                <label>Email:</label>
+                <span id="viewStudentEmail">-</span>
+              </div>
+              <div class="detail-item">
+                <label>Phone:</label>
+                <span id="viewStudentPhone">-</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="detail-section">
+            <h4>Academic Information</h4>
+            <div class="detail-grid">
+              <div class="detail-item">
+                <label>Major:</label>
+                <span id="viewStudentMajor">-</span>
+              </div>
+              <div class="detail-item">
+                <label>Academic Year:</label>
+                <span id="viewStudentYear">-</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-primary" onclick="studentManager.editStudentFromView()">
+        <i class="fas fa-edit"></i> Edit Student
+      </button>
+      <button type="button" class="btn btn-secondary" onclick="studentManager.closeViewStudentModal()">
+        <i class="fas fa-times"></i> Close
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Bulk Actions Modal -->
+<div id="bulkActionsModal" class="modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2><i class="fas fa-layer-group"></i> Bulk Actions</h2>
+      <button class="modal-close" onclick="studentManager.closeBulkActionsModal()">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <div class="bulk-info">
+        <p>Selected <strong id="selectedCount">0</strong> student(s)</p>
+      </div>
+
+      <div class="bulk-actions-grid">
+        <button class="bulk-action-btn" onclick="studentManager.bulkAction('activate')">
+          <i class="fas fa-user-check"></i>
+          <span>Activate Selected</span>
+        </button>
+        <button class="bulk-action-btn" onclick="studentManager.bulkAction('deactivate')">
+          <i class="fas fa-user-times"></i>
+          <span>Deactivate Selected</span>
+        </button>
+        <button class="bulk-action-btn danger" onclick="studentManager.bulkAction('delete')">
+          <i class="fas fa-trash"></i>
+          <span>Delete Selected</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast Notification -->
+<div id="toast" class="toast">
+  <div class="toast-content">
+    <div class="toast-icon">
+      <i class="fas fa-check-circle"></i>
+    </div>
+    <div class="toast-message">
+      <span id="toastMessage">Success message</span>
+    </div>
+    <button class="toast-close" onclick="studentManager.hideToast()">
+      <i class="fas fa-times"></i>
+    </button>
+  </div>
+</div>
+
+<script>
+  // Student Management System with Single Route
+  class StudentManagement {
+    constructor() {
+      this.baseUrl = '/lecturer/student-management';
+      this.students = [];
+      this.programmes = [];
+      this.selectedStudents = new Set();
+      this.currentFilters = {
+        programmeId: null,
+        search: '',
+        status: ''
+      };
+      this.currentStep = 1;
+      this.currentEditingStudent = null;
+      this.currentPage = 1;
+      this.totalPages = 1;
+      this.totalStudents = 0;
+
+      this.init();
+    }
+
+    async init() {
+      this.setupEventListeners();
+      this.populateIntakeYears();
+      await this.loadProgrammes();
+      await this.loadStudents();
+    }
+
+    setupEventListeners() {
+      // Search functionality
+      document.getElementById('globalSearch')?.addEventListener('input', (e) => {
+        this.currentFilters.search = e.target.value;
+        this.debouncedSearch();
+      });
+
+      document.getElementById('tableSearch')?.addEventListener('input', (e) => {
+        this.currentFilters.search = e.target.value;
+        this.debouncedSearch();
+      });
+
+      // Filter controls
+      document.getElementById('classSelect')?.addEventListener('change', (e) => {
+        this.currentFilters.programmeId = e.target.value || null;
+        this.loadStudents();
+      });
+
+      document.getElementById('statusFilter')?.addEventListener('change', (e) => {
+        this.currentFilters.status = e.target.value;
+        this.loadStudents();
+      });
+
+      // Modal close on outside click
+      document.addEventListener('click', (e) => {
+        if (e.target.classList.contains('modal')) {
+          this.closeAllModals();
+        }
+      });
+
+      // Form submissions
+      document.getElementById('addStudentForm')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        this.handleAddStudent();
+      });
+
+      document.getElementById('editStudentForm')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        this.handleEditStudent();
+      });
+
+      // Select all functionality
+      document.getElementById('selectAllStudents')?.addEventListener('change', (e) => {
+        this.toggleSelectAll(e.target.checked);
+      });
+
+      document.getElementById('selectAllHeader')?.addEventListener('change', (e) => {
+        this.toggleSelectAll(e.target.checked);
+      });
+
+      // Keyboard shortcuts
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          this.closeAllModals();
+        }
+        if (e.ctrlKey && e.key === 'f') {
+          e.preventDefault();
+          document.getElementById('globalSearch')?.focus();
+        }
+      });
+    }
+
+    debouncedSearch() {
+      clearTimeout(this.searchTimeout);
+      this.searchTimeout = setTimeout(() => {
+        this.currentPage = 1;
+        this.loadStudents();
+      }, 300);
+    }
+
+    async loadStudents() {
+      try {
+        this.showLoading();
+
+        // Send as JSON body instead of URL parameters
+        const requestData = {
+          action: 'load_students',
+          page: this.currentPage,
+          limit: 10
+        };
+
+        if (this.currentFilters.programmeId) {
+          requestData.programme_id = this.currentFilters.programmeId;
+        }
+        if (this.currentFilters.status) {
+          requestData.status = this.currentFilters.status;
+        }
+        if (this.currentFilters.search) {
+          requestData.search = this.currentFilters.search;
+        }
+
+        const response = await fetch(this.baseUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(requestData)
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+          this.students = data.students;
+          this.totalPages = data.total_pages;
+          this.totalStudents = data.total;
+          this.displayStudents();
+          this.updatePagination();
+        } else {
+          throw new Error(data.error || 'Failed to load students');
+        }
+
+      } catch (error) {
+        this.showToast('Error loading students: ' + error.message, 'error');
+      } finally {
+        this.hideLoading();
+      }
+    }
+
+    async loadProgrammes() {
+      try {
+        const response = await fetch(this.baseUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            action: 'load_programmes'
+          })
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+          this.programmes = data.programmes;
+          this.populateProgrammeDropdowns();
+        } else {
+          throw new Error(data.error || 'Failed to load programmes');
+        }
+      } catch (error) {
+        console.error('Error loading programmes:', error);
+      }
+    }
+
+    populateProgrammeDropdowns() {
+      const selects = ['addMajor', 'editMajor'];
+
+      selects.forEach(selectId => {
+        const select = document.getElementById(selectId);
+        if (select) {
+          // Keep original first option
+          const firstOption = select.firstElementChild?.cloneNode(true);
+          select.innerHTML = '';
+          if (firstOption) select.appendChild(firstOption);
+
+          // Add programme options
+          this.programmes.forEach(programme => {
+            const option = document.createElement('option');
+            option.value = programme.programmeID;
+            option.textContent = programme.programmeName;
+            select.appendChild(option);
+          });
+        }
+      });
+    }
+
+    displayStudents() {
+      const tbody = document.getElementById('studentsTableBody');
+      const emptyState = document.getElementById('emptyState');
+      const tableWrapper = document.querySelector('.table-wrapper');
+
+      if (!this.students || this.students.length === 0) {
+        tbody.innerHTML = '';
+        emptyState.style.display = 'flex';
+        tableWrapper.style.display = 'none';
+        this.updateDisplayCount(0);
+        return;
+      }
+
+      emptyState.style.display = 'none';
+      tableWrapper.style.display = 'block';
+
+      tbody.innerHTML = '';
+
+      this.students.forEach((student, index) => {
+        const row = this.createStudentRow(student, ((this.currentPage - 1) * 10) + index + 1);
+        tbody.appendChild(row);
+      });
+
+      this.updateDisplayCount(this.totalStudents);
+      this.updateSelectAllState();
+    }
+
+    createStudentRow(student, index) {
+      const row = document.createElement('tr');
+      row.setAttribute('data-student-id', student.id);
+      row.className = 'student-row';
+
+      let avatarHtml;
+      if (student.profile_pic && student.profile_pic.trim() !== '') {
+        avatarHtml = `<img src="/static/uploads/profile_pictures/${student.profile_pic}" alt="${student.username}" class="student-avatar-img">`;
+      } else {
+        const initials = this.getStudentInitials(student.username);
+        avatarHtml = `<span class="student-avatar-initials">${initials}</span>`;
+      }
+      const statusClass = `status-${student.status || 'active'}`;
+
+      row.innerHTML = `
+            <td>
+                <input type="checkbox" class="student-checkbox" value="${student.id}" 
+                       onchange="studentManager.toggleStudentSelection('${student.id}', this.checked)">
+            </td>
+            <td>${index}</td>
+            <td>
+                <div class="student-info">
+                    <div class="student-avatar-small">
+                        <span>${avatarHtml}</span>
+                    </div>
+                    <span class="student-name">${student.username || 'Unknown'}</span>
+                </div>
+            </td>
+            <td class="student-email">${student.email || '-'}</td>
+            <td class="student-major">${student.programme_name || '-'}</td>
+            <td>
+                <span class="status-badge ${statusClass}">${this.capitalizeFirst(student.status || 'active')}</span>
+            </td>
+            <td>
+                <div class="action-buttons">
+                    <button class="action-btn view-btn" onclick="studentManager.viewStudent('${student.id}')" title="View Details">
+                        <i class="fas fa-eye"></i>
+                    </button>
+                    <button class="action-btn edit-btn" onclick="studentManager.editStudent('${student.id}')" title="Edit">
+                        <i class="fas fa-edit"></i>
+                    </button>
+                    <button class="action-btn delete-btn" onclick="studentManager.deleteStudent('${student.id}')" title="Delete">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+            </td>
+        `;
+
+      return row;
+    }
+
+    // Student Actions
+    async viewStudent(studentId) {
+      try {
+        const student = this.students.find(s => s.id === studentId);
+        if (student) {
+          this.populateViewModal(student);
+          this.openViewStudentModal();
+        } else {
+          this.showToast('Student not found', 'error');
+        }
+      } catch (error) {
+        this.showToast('Error loading student details: ' + error.message, 'error');
+      }
+    }
+
+    populateViewModal(student) {
+      document.getElementById('viewStudentName').textContent = student.username || 'Unknown';
+      document.getElementById('viewStudentId').textContent = student.student_id || '-';
+      document.getElementById('viewStudentStatus').textContent = this.capitalizeFirst(student.status || 'active');
+      document.getElementById('viewStudentStatus').className = `status-badge status-${student.status || 'active'}`;
+      document.getElementById('viewStudentEmail').textContent = student.email || '-';
+      document.getElementById('viewStudentPhone').textContent = student.phone_number || '-';
+      document.getElementById('viewStudentMajor').textContent = student.programme_name || '-';
+      document.getElementById('viewStudentYear').textContent = student.intake_year || '-';
+
+      const profileAvatar = document.getElementById('viewStudentAvatar');
+      if (profileAvatar) {
+        if (student.profile_pic && student.profile_pic.trim() !== '') {
+          // Show profile picture
+          profileAvatar.innerHTML = `<img src="/static/uploads/profile_pictures/${student.profile_pic}" alt="${student.username}" class="profile-avatar-img">`;
+        } else {
+          // Show initials as fallback
+          const initials = this.getStudentInitials(student.username);
+          profileAvatar.innerHTML = `<div class="profile-avatar-initials">${initials}</div>`;
+        }
+      }
+
+      this.currentEditingStudent = student;
+    }
+
+    async editStudent(studentId) {
+      try {
+        const student = this.students.find(s => s.id === studentId);
+        if (student) {
+          this.populateEditModal(student);
+          this.openEditStudentModal();
+        } else {
+          this.showToast('Student not found', 'error');
+        }
+      } catch (error) {
+        this.showToast('Error loading student details: ' + error.message, 'error');
+      }
+    }
+
+    populateEditModal(student) {
+      document.getElementById('editStudentDbId').value = student.id;
+      document.getElementById('editStudentId').value = student.student_id || '';
+      document.getElementById('editFullName').value = student.username || '';
+      document.getElementById('editEmail').value = student.email || '';
+      document.getElementById('editPhone').value = student.phone_number || '';
+      document.getElementById('editMajor').value = student.programme_id || '';
+      document.getElementById('editAcademicYear').value = student.intake_year || '';
+      document.getElementById('editStatus').value = student.status || 'active';
+    }
+
+    async deleteStudent(studentId) {
+      const result = await Swal.fire({
+        title: 'Are you sure?',
+        text: "This student will be permanently deleted.",
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonColor: '#3085d6',
+        confirmButtonText: 'Yes, delete it!',
+        cancelButtonText: 'Cancel',
+        reverseButtons: true
+      });
+
+      if (!result.isConfirmed) return;
+
+      try {
+        const response = await fetch(`${this.baseUrl}?action=delete_student&student_id=${studentId}`, {
+          method: 'DELETE'
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+          this.showToast('Student deleted successfully', 'success');
+          await this.loadStudents();
+        } else {
+          throw new Error(data.error || 'Failed to delete student');
+        }
+      } catch (error) {
+        this.showToast('Error deleting student: ' + error.message, 'error');
+      }
+    }
+
+    // Form Handling
+    async handleAddStudent() {
+      try {
+        const form = document.getElementById('addStudentForm');
+        const formData = new FormData(form);
+        const data = Object.fromEntries(formData.entries());
+
+        const studentData = {
+          action: 'add_student',
+          username: data.username,
+          email: data.email,
+          programme_id: data.major,
+          intake_year: parseInt(data.academic_year) || new Date().getFullYear(),
+          phone_number: data.phone || '',
+          status: data.status || 'active'
+        };
+
+        const response = await fetch(this.baseUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(studentData)
+        });
+
+        const result = await response.json();
+
+        if (response.ok) {
+          this.showToast('Student added successfully', 'success');
+          this.closeAddStudentModal();
+          await this.loadStudents();
+        } else {
+          throw new Error(result.error || 'Failed to add student');
+        }
+
+      } catch (error) {
+        this.showToast('Error adding student: ' + error.message, 'error');
+      }
+    }
+
+    async handleEditStudent() {
+      try {
+        const form = document.getElementById('editStudentForm');
+        const formData = new FormData(form);
+        const data = Object.fromEntries(formData.entries());
+
+        const updateData = {
+          action: 'edit_student',
+          id: data.id,
+          student_id: data.student_id,
+          username: data.username,
+          email: data.email,
+          programme_id: data.major,
+          intake_year: parseInt(data.academic_year) || new Date().getFullYear(),
+          phone_number: data.phone || '',
+          status: data.status
+        };
+
+        const response = await fetch(this.baseUrl, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(updateData)
+        });
+
+        const result = await response.json();
+
+        if (response.ok) {
+          this.showToast('Student updated successfully', 'success');
+          this.closeEditStudentModal();
+          await this.loadStudents();
+        } else {
+          throw new Error(result.error || 'Failed to update student');
+        }
+
+      } catch (error) {
+        this.showToast('Error updating student: ' + error.message, 'error');
+      }
+    }
+
+    // Bulk Actions
+    async bulkAction(action) {
+      if (this.selectedStudents.size === 0) {
+        this.showToast('Please select at least one student', 'warning');
+        return;
+      }
+
+      const studentIds = Array.from(this.selectedStudents);
+      let confirmMessage = '';
+      let confirmTitle = '';
+
+      switch (action) {
+        case 'delete':
+          confirmTitle = `Delete ${studentIds.length} student(s)?`;
+          confirmMessage = "This action cannot be undone.";
+          break;
+        case 'activate':
+          confirmTitle = `Activate ${studentIds.length} student(s)?`;
+          break;
+        case 'deactivate':
+          confirmTitle = `Deactivate ${studentIds.length} student(s)?`;
+          break;
+        default:
+          this.showToast('Invalid action', 'error');
+          return;
+      }
+
+      document.querySelectorAll('.modal-overlay, .modal.show').forEach(el => el.style.zIndex = '0');
+
+      const result = await Swal.fire({
+        title: confirmTitle,
+        text: confirmMessage,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonColor: '#3085d6',
+        confirmButtonText: 'Yes, proceed',
+        cancelButtonText: 'Cancel',
+        reverseButtons: true
+      });
+
+      document.querySelectorAll('.modal-overlay, .modal.show').forEach(el => el.style.zIndex = '');
+
+      if (!result.isConfirmed) return;
+
+      try {
+        this.showBulkActionLoading(true);
+
+        const response = await fetch(this.baseUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            action: "bulk_action",
+            action_type: action,
+            student_ids: studentIds
+          })
+        });
+
+        const resultData = await response.json();
+
+        if (response.ok) {
+          this.showToast(resultData.message, 'success');
+          this.selectedStudents.clear();
+          this.closeBulkActionsModal();
+          await this.loadStudents();
+          this.updateSelectAllState();
+        } else {
+          throw new Error(resultData.error || 'Failed to perform bulk action');
+        }
+
+      } catch (error) {
+        this.showToast('Error performing bulk action: ' + error.message, 'error');
+      } finally {
+        this.showBulkActionLoading(false);
+      }
+    }
+
+
+    showBulkActionLoading(show) {
+      const modal = document.getElementById('bulkActionsModal');
+      if (!modal) return;
+
+      const buttons = modal.querySelectorAll('.bulk-action-btn');
+      const loadingOverlay = modal.querySelector('.bulk-loading-overlay');
+
+      buttons.forEach(button => {
+        if (show) {
+          button.disabled = true;
+          button.style.opacity = '0.6';
+          button.style.pointerEvents = 'none';
+        } else {
+          button.disabled = false;
+          button.style.opacity = '1';
+          button.style.pointerEvents = 'auto';
+        }
+      });
+
+      // Show/hide loading overlay if it exists
+      if (loadingOverlay) {
+        loadingOverlay.style.display = show ? 'flex' : 'none';
+      }
+    }
+
+    async exportSelectedStudents() {
+      try {
+        const studentIds = Array.from(this.selectedStudents);
+
+        if (studentIds.length === 0) {
+          this.showToast('No students selected for export', 'warning');
+          return;
+        }
+
+        const response = await fetch(this.baseUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            action: 'bulk_action',
+            action_type: 'export',
+            student_ids: studentIds
+          })
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+          const headers = ['Student ID', 'Name', 'Email', 'Phone', 'Programme', 'Intake Year', 'Status'];
+          const csvRows = [headers.join(',')];
+
+          data.students.forEach(student => {
+            const row = [
+              student.student_id || '',
+              student.username || '',
+              student.email || '',
+              student.phone_number || '',
+              student.programme_name || '',
+              student.intake_year || '',
+              student.status || ''
+            ];
+            // Properly escape CSV fields
+            csvRows.push(row.map(field => `"${String(field).replace(/"/g, '""')}"`).join(','));
+          });
+
+          const csvContent = csvRows.join('\n');
+          const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+          const url = window.URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `selected_students_${studentIds.length}_${new Date().toISOString().split('T')[0]}.csv`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          window.URL.revokeObjectURL(url);
+
+          this.showToast(`${data.students.length} selected students exported successfully`, 'success');
+          this.closeBulkActionsModal();
+        } else {
+          throw new Error(data.error || 'Failed to export selected students');
+        }
+
+      } catch (error) {
+        this.showToast('Error exporting selected students: ' + error.message, 'error');
+      }
+    }
+
+    updateDisplayCount(count) {
+      document.getElementById('displayedCount').textContent = `${count} student${count !== 1 ? 's' : ''}`;
+    }
+
+    updatePagination() {
+      const paginationInfo = document.getElementById('paginationInfo');
+      const paginationControls = document.getElementById('paginationControls');
+
+      if (paginationInfo) {
+        const start = ((this.currentPage - 1) * 10) + 1;
+        const end = Math.min(this.currentPage * 10, this.totalStudents);
+        paginationInfo.textContent = `Showing ${start}-${end} of ${this.totalStudents} students`;
+      }
+
+      if (paginationControls) {
+        paginationControls.innerHTML = '';
+
+        if (this.currentPage > 1) {
+          const prevBtn = document.createElement('button');
+          prevBtn.className = 'btn btn-outline btn-sm';
+          prevBtn.innerHTML = '<i class="fas fa-chevron-left"></i> Previous';
+          prevBtn.onclick = () => this.goToPage(this.currentPage - 1);
+          paginationControls.appendChild(prevBtn);
+        }
+
+        for (let i = Math.max(1, this.currentPage - 2); i <= Math.min(this.totalPages, this.currentPage + 2); i++) {
+          const pageBtn = document.createElement('button');
+          pageBtn.className = i === this.currentPage ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm';
+          pageBtn.textContent = i;
+          pageBtn.onclick = () => this.goToPage(i);
+          paginationControls.appendChild(pageBtn);
+        }
+
+        if (this.currentPage < this.totalPages) {
+          const nextBtn = document.createElement('button');
+          nextBtn.className = 'btn btn-outline btn-sm';
+          nextBtn.innerHTML = 'Next <i class="fas fa-chevron-right"></i>';
+          nextBtn.onclick = () => this.goToPage(this.currentPage + 1);
+          paginationControls.appendChild(nextBtn);
+        }
+      }
+    }
+
+    goToPage(page) {
+      this.currentPage = page;
+      this.loadStudents();
+    }
+
+    nextStep() {
+      if (this.validateCurrentStep()) {
+        this.currentStep++;
+        this.showStep(this.currentStep);
+      }
+    }
+
+    previousStep() {
+      this.currentStep--;
+      this.showStep(this.currentStep);
+    }
+
+    showStep(step) {
+      // Hide all form steps
+      document.querySelectorAll('.form-step').forEach(s => {
+        s.classList.remove('active');
+        s.style.display = 'none';
+      });
+
+      // Hide all step indicators
+      document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+
+      // Show current form step
+      const currentFormStep = document.querySelector(`.form-step[data-step="${step}"]`);
+      if (currentFormStep) {
+        currentFormStep.classList.add('active');
+        currentFormStep.style.display = 'block';
+      }
+
+      // Show current step indicator
+      const currentStepIndicator = document.querySelector(`.step[data-step="${step}"]`);
+      if (currentStepIndicator) {
+        currentStepIndicator.classList.add('active');
+      }
+
+      // Update navigation buttons - Changed to 2 steps
+      const prevBtn = document.getElementById('prevStepBtn');
+      const nextBtn = document.getElementById('nextStepBtn');
+      const submitBtn = document.getElementById('submitAddBtn');
+
+      if (prevBtn) prevBtn.style.display = step > 1 ? 'block' : 'none';
+      if (nextBtn) nextBtn.style.display = step < 2 ? 'block' : 'none';  // Changed from 3 to 2
+      if (submitBtn) submitBtn.style.display = step === 2 ? 'block' : 'none';  // Changed from 3 to 2
+
+      // Update current step
+      this.currentStep = step;
+    }
+
+    validateCurrentStep() {
+      const currentStepElement = document.querySelector(`.form-step[data-step="${this.currentStep}"]`);
+      const requiredFields = currentStepElement.querySelectorAll('[required]');
+
+      for (let field of requiredFields) {
+        if (!field.value.trim()) {
+          field.focus();
+          field.style.borderColor = '#dc2626';
+          setTimeout(() => {
+            field.style.borderColor = '';
+          }, 3000);
+          this.showToast(`${field.name.replace('_', ' ')} is required`, 'error');
+          return false;
+        }
+      }
+
+      return true;
+    }
+
+    toggleStudentSelection(studentId, checked) {
+      if (checked) {
+        this.selectedStudents.add(studentId);
+      } else {
+        this.selectedStudents.delete(studentId);
+      }
+
+      this.updateSelectAllState();
+      this.updateSelectedCount();
+    }
+
+    toggleSelectAll(checked) {
+      const checkboxes = document.querySelectorAll('.student-checkbox');
+
+      checkboxes.forEach(checkbox => {
+        checkbox.checked = checked;
+        const studentId = checkbox.value;
+
+        if (checked) {
+          this.selectedStudents.add(studentId);
+        } else {
+          this.selectedStudents.delete(studentId);
+        }
+      });
+
+      this.updateSelectedCount();
+    }
+
+    updateSelectAllState() {
+      const checkboxes = document.querySelectorAll('.student-checkbox');
+      const selectAllMain = document.getElementById('selectAllStudents');
+      const selectAllHeader = document.getElementById('selectAllHeader');
+
+      if (checkboxes.length === 0) {
+        if (selectAllMain) selectAllMain.checked = false;
+        if (selectAllHeader) selectAllHeader.checked = false;
+        return;
+      }
+
+      const checkedCount = document.querySelectorAll('.student-checkbox:checked').length;
+      const allChecked = checkedCount === checkboxes.length;
+      const someChecked = checkedCount > 0;
+
+      if (selectAllMain) {
+        selectAllMain.checked = allChecked;
+        selectAllMain.indeterminate = someChecked && !allChecked;
+      }
+
+      if (selectAllHeader) {
+        selectAllHeader.checked = allChecked;
+        selectAllHeader.indeterminate = someChecked && !allChecked;
+      }
+    }
+
+    updateSelectedCount() {
+      document.getElementById('selectedCount').textContent = this.selectedStudents.size;
+    }
+
+    // Modal Management
+    openAddStudentModal() {
+      const modal = document.getElementById('addStudentModal');
+      const form = document.getElementById('addStudentForm');
+
+      if (!modal || !form) {
+        console.error('Modal or form not found');
+        return;
+      }
+
+      // Reset everything
+      form.reset();
+      this.currentStep = 1;
+
+      // Hide all steps first
+      document.querySelectorAll('.form-step').forEach(step => {
+        step.classList.remove('active');
+        step.style.display = 'none';
+      });
+
+      document.querySelectorAll('.step').forEach(step => {
+        step.classList.remove('active');
+      });
+
+      // Show modal
+      modal.classList.add('show');
+
+      // Show step 1
+      this.showStep(1);
+    }
+
+    closeAddStudentModal() {
+      document.getElementById('addStudentModal').classList.remove('show');
+      document.getElementById('addStudentForm').reset();
+    }
+
+    openEditStudentModal() {
+      document.getElementById('editStudentModal').classList.add('show');
+    }
+
+    closeEditStudentModal() {
+      document.getElementById('editStudentModal').classList.remove('show');
+      document.getElementById('editStudentForm').reset();
+    }
+
+    openViewStudentModal() {
+      document.getElementById('viewStudentModal').classList.add('show');
+    }
+
+    closeViewStudentModal() {
+      document.getElementById('viewStudentModal').classList.remove('show');
+    }
+
+    editStudentFromView() {
+      this.closeViewStudentModal();
+      this.populateEditModal(this.currentEditingStudent);
+      this.openEditStudentModal();
+    }
+
+    showBulkActions() {
+      if (this.selectedStudents.size === 0) {
+        this.showToast('Please select at least one student', 'warning');
+        return;
+      }
+      document.getElementById('bulkActionsModal').classList.add('show');
+      this.updateSelectedCount();
+    }
+
+    closeBulkActionsModal() {
+      document.getElementById('bulkActionsModal').classList.remove('show');
+    }
+
+    closeAllModals() {
+      document.querySelectorAll('.modal').forEach(modal => {
+        modal.classList.remove('show');
+      });
+    }
+
+    // Utility Methods
+    async refreshData() {
+      await this.loadStudents();
+      this.showToast('Data refreshed', 'info');
+    }
+
+    showLoading() {
+      const loadingState = document.getElementById('loadingState');
+      const tableWrapper = document.querySelector('.table-wrapper');
+      if (loadingState && tableWrapper) {
+        loadingState.style.display = 'flex';
+        tableWrapper.style.display = 'none';
+      }
+    }
+
+    hideLoading() {
+      const loadingState = document.getElementById('loadingState');
+      const tableWrapper = document.querySelector('.table-wrapper');
+      if (loadingState && tableWrapper) {
+        loadingState.style.display = 'none';
+        tableWrapper.style.display = 'block';
+      }
+    }
+
+    showToast(message, type = 'info') {
+      const toast = document.getElementById('toast');
+      const toastMessage = document.getElementById('toastMessage');
+      const toastIcon = toast.querySelector('.toast-icon i');
+
+      toastMessage.textContent = message;
+      toast.className = `toast ${type}`;
+
+      switch (type) {
+        case 'success':
+          toastIcon.className = 'fas fa-check-circle';
+          break;
+        case 'error':
+          toastIcon.className = 'fas fa-exclamation-circle';
+          break;
+        case 'warning':
+          toastIcon.className = 'fas fa-exclamation-triangle';
+          break;
+        default:
+          toastIcon.className = 'fas fa-info-circle';
+      }
+
+      toast.classList.add('show');
+
+      setTimeout(() => {
+        this.hideToast();
+      }, 1000);
+    }
+
+    hideToast() {
+      document.getElementById('toast').classList.remove('show');
+    }
+
+    capitalizeFirst(str) {
+      if (!str) return '';
+      return str.charAt(0).toUpperCase() + str.slice(1);
+    }
+
+    populateIntakeYears() {
+      const currentYear = new Date().getFullYear();
+      const years = [];
+
+      // Generate current year and previous 3 years
+      for (let i = 0; i < 4; i++) {
+        years.push(currentYear - i);
+      }
+
+      // Populate all year dropdowns
+      const yearSelects = ['addAcademicYear', 'editAcademicYear'];
+
+      yearSelects.forEach(selectId => {
+        const select = document.getElementById(selectId);
+        if (select) {
+          // Keep the first option (Select Year)
+          const firstOption = select.firstElementChild?.cloneNode(true);
+          select.innerHTML = '';
+          if (firstOption) select.appendChild(firstOption);
+
+          // Add year options
+          years.forEach(year => {
+            const option = document.createElement('option');
+            option.value = year;
+            option.textContent = year;
+            select.appendChild(option);
+          });
+        }
+      });
+    }
+
+    getStudentInitials(username) {
+      if (!username) return 'UN';
+
+      const names = username.trim().split(' ');
+      if (names.length >= 2) {
+        return (names[0][0] + names[names.length - 1][0]).toUpperCase();
+      } else {
+        return username.slice(0, 2).toUpperCase();
+      }
+    }
+  }
+
+  // Initialize the student management system
+  let studentManager;
+
+  document.addEventListener('DOMContentLoaded', function () {
+    studentManager = new StudentManagement();
+  });
+
+  // Global functions for onclick handlers
+  function openAddStudentModal() {
+    studentManager.openAddStudentModal();
+  }
+
+  function showBulkActions() {
+    studentManager.showBulkActions();
+  }
+</script>
+{% endblock %}

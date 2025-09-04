@@ -1,0 +1,1215 @@
+{% extends "base.html" %}
+{% block title %}Live Session - Lecturer{% endblock %}
+
+{% block content %}
+<!-- Top Header -->
+<header class="top-header">
+    <div class="search-container">
+        <i class="fas fa-search search-icon"></i>
+        <input type="text" class="search-input" placeholder="Search ..." id="searchInput">
+    </div>
+
+    <div class="user-section">
+        <button class="notification-btn">
+            <i class="fas fa-bell"></i>
+        </button>
+
+        <div class="user-profile">
+            <div class="user-avatar">
+                {% if current_user.profile_pic %}
+                <img src="{{ url_for('static', filename='/uploads/profile_pictures/' + current_user.profile_pic) }}"
+                    alt="Profile Picture">
+                {% else %}
+                {{ current_user.username[0].upper() if current_user and current_user.username else 'X' }}
+                {% endif %}
+            </div>
+            <div class="user-info">
+                <h4>{{ current_user.username if current_user else 'Dr. Johnson' }}</h4>
+                <p>Senior Lecturer</p>
+            </div>
+        </div>
+    </div>
+</header>
+
+<div class="dashboard-wrapper">
+    <!-- Lecturer Sidebar Navigation -->
+    <aside class="sidebar">
+        <div class="logo-section">
+            <div class="logo-icon">
+                <i class="fas fa-chalkboard-teacher"></i>
+            </div>
+        </div>
+
+        <nav class="nav-menu">
+            <a href="/lecturer/dashboard" class="nav-link">
+                <i class="fas fa-home"></i>
+                Dashboard
+            </a>
+            <a href="/lecturer/course-management" class="nav-link">
+                <i class="fas fa-book"></i>
+                Course Management
+            </a>
+            <a href="/lecturer/student-management" class="nav-link">
+                <i class="fas fa-users"></i>
+                Student Management
+            </a>
+            <a href="/lecturer/session" class="nav-link active">
+                <i class="fas fa-video"></i>
+                Live Sessions
+            </a>
+            <a href="/lecturer/quiz-management" class="nav-link">
+                <i class="fas fa-question-circle"></i>
+                Quiz Management
+            </a>
+            <a href="/lecturer/practice" class="nav-link">
+                <i class="fas fa-dumbbell"></i>
+                Question Bank
+            </a>
+            <a href="/lecturer/report" class="nav-link">
+                <i class="fas fa-chart-line"></i>
+                Reports
+            </a>
+            <a href="/lecturer/profile" class="nav-link">
+                <i class="fas fa-user"></i>
+                Profile
+            </a>
+            <a href="#" class="nav-link" onclick="confirmLogout(event)">
+                <i class="fas fa-sign-out-alt"></i>
+                Logout
+            </a>
+        </nav>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="main-area">
+        <!-- Page Header -->
+        <div class="page-header">
+            <div class="header-content">
+                <h1 class="page-title">Live Sessions Management</h1>
+                <p class="page-subtitle">Create, manage, and monitor your interactive learning sessions</p>
+            </div>
+            <div class="header-actions">
+                <button class="btn btn-outline" onclick="scheduleNewSession()" id="scheduleSessionBtn">
+                    <i class="fas fa-calendar-plus"></i>
+                    Schedule
+                </button>
+            </div>
+        </div>
+
+        <!-- Live Now Section -->
+        <div class="live-now-section lecturer-live" id="liveNowSection">
+            <div class="section-header">
+                <h2 class="section-title">
+                    <i class="fas fa-circle live-indicator"></i>
+                    Live Session
+                </h2>
+                <div class="section-actions">
+                    <button class="btn btn-outline" onclick="location.reload()">
+                        <i class="fas fa-sync-alt"></i> Refresh
+                    </button>
+                </div>
+            </div>
+
+            {% set live_session = (sessions | selectattr("isActive") | select | list | first) %}
+            {% if live_session %}
+            <div class="live-sessions-grid" id="liveSessionContainer">
+                <div class="session-card lecturer-session live" data-session-id="{{ live_session.sessionID }}">
+                    <div class="session-header">
+                        <div class="session-meta">
+                            <span class="course-tag">{{ live_session.courseID }}</span>
+                            <span class="status-tag live">LIVE</span>
+                        </div>
+
+                        <div class="session-actions">
+                            {% set disabled = (not live_session.isActive) or (live_session.isDeleted) %}
+                            <a class="btn btn-primary"
+                                href="{{ url_for('lecturer_session_room', session_id=live_session.sessionID) }}"
+                                onclick="return openSessionTab(event, '{{ live_session.sessionID }}');">
+                                <i class="fas fa-video"></i> Join Now
+                            </a>
+                        </div>
+                    </div>
+
+                    <div class="session-content">
+                        <h3 class="session-title">
+                            {{ live_session.title or course_dict.get(live_session.courseID|string, 'Untitled Session')}}
+                        </h3>
+                        <p>
+                            {{ live_session.courseID }} •
+                            {{ live_session.startTime.strftime('%b %d, %Y') }} •
+                            <span class="time-range">
+                                {{ live_session.startTime.strftime('%I:%M %p').lstrip('0') }} -
+                                {{ live_session.endTime.strftime('%I:%M %p').lstrip('0') }}
+                            </span>
+                        </p>
+                    </div>
+                </div>
+            </div>
+            {% else %}
+            <div class="no-live-session" id="noLiveSession">
+                <div class="empty-state">
+                    <div class="empty-icon">
+                        <i class="fas fa-video-slash"></i>
+                    </div>
+                    <h3>No Live Session Active</h3>
+                    <p>Start a session from your upcoming sessions or create a new one to begin teaching.</p>
+                    <button class="btn btn-primary" onclick="openQuickStartModal()">
+                        <i class="fas fa-play"></i> Quick Start Session
+                    </button>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Upcoming Sessions -->
+        <div class="sessions-section">
+            <div class="section-header">
+                <h2 class="section-title">Upcoming Sessions</h2>
+                <div class="section-actions">
+                    <div class="view-options">
+                        <button class="view-btn active" data-view="grid" onclick="changeView('grid')">
+                            <i class="fas fa-th-large"></i>
+                        </button>
+                        <button class="view-btn" data-view="list" onclick="changeView('list')">
+                            <i class="fas fa-list"></i>
+                        </button>
+                    </div>
+                    <button class="btn btn-primary" onclick="scheduleNewSession()">
+                        <i class="fas fa-plus"></i> Add Session
+                    </button>
+                </div>
+            </div>
+
+            {% set upcoming_sessions = sessions | rejectattr("isActive", "equalto", True) | selectattr("endTime", "ge",
+            now) | list %}
+            {% if upcoming_sessions %}
+            <div class="sessions-container" id="upcomingContainer">
+                {% for s in upcoming_sessions %}
+                <div class="session-card lecturer-session" data-course="{{ s.courseID }}" data-status="upcoming"
+                    data-session-id="{{ s.sessionID }}">
+                    <div class="session-header">
+                        <div class="session-meta">
+                            <span class="course-tag">{{ s.courseID }}</span>
+                            {% if now >= s.startTime and now <= s.endTime and not s.isActive %} <span
+                                class="status-tag ready">Ready to Start</span>
+                                {% else %}
+                                <span class="status-tag upcoming">Upcoming</span>
+                                {% endif %}
+                        </div>
+                        <div class="session-actions">
+                            <button class="action-btn delete-btn" onclick="deleteSession('{{ s.sessionID }}')"
+                                title="Delete">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="session-content">
+                        <h3 class="session-title">{{ course_dict.get(s.courseID|string, 'Untitled Session') }}</h3>
+                        <div class="session-details">
+                            <div class="detail-item">
+                                <i class="fas fa-calendar"></i>
+                                <span>{{ s.startTime.strftime('%b %d, %Y') }}</span>
+                            </div>
+                            <div class="detail-item">
+                                <i class="fas fa-clock"></i>
+                                <span>{{ s.startTime.strftime('%I:%M %p').lstrip('0') }} - {{ s.endTime.strftime('%I:%M
+                                    %p').lstrip('0') }}</span>
+                            </div>
+                            <div class="detail-item">
+                                <i class="fas fa-users"></i>
+                                <span>{{ s.enrolledCount or '0' }} enrolled students</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="session-footer">
+                        {% if now >= s.startTime and now <= s.endTime and not s.isActive %} <button
+                            class="btn btn-primary" onclick="startSession('{{ s.sessionID }}')">
+                            <i class="fas fa-play"></i> Start Session
+                            </button>
+                            {% else %}
+                            <button class="btn btn-primary" disabled>
+                                <i class="fas fa-play"></i> Start Session
+                            </button>
+                            {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="no-upcoming-sessions empty-state" style="margin-top: 20px;">
+                <div class="empty-icon">
+                    <i class="fas fa-calendar-times"></i>
+                </div>
+                <h3>No Upcoming Sessions</h3>
+                <p>You have no upcoming sessions scheduled. Add a new one to get started.</p>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Session Status Alert -->
+        <div class="session-alert" id="sessionAlert" style="display: none;">
+            <div class="alert-content">
+                <i class="fas fa-info-circle"></i>
+                <span id="alertMessage">A session is already active. End the current session to start a new one.</span>
+            </div>
+            <button class="alert-close" onclick="closeAlert()">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+
+        <!-- Lecturer Recording Section -->
+        <div class="recordings-section" style="margin-top: 25px;">
+            <div class="section-header">
+                <h2 class="section-title">
+                    <i class="fas fa-play-circle"></i>
+                    Session Recordings
+                </h2>
+                <div class="recordings-controls">
+                    <select id="recordingCourseFilter" class="filter-select" onchange="filterRecordings()">
+                        <option value="">All Courses</option>
+                        {% for course_id, course_title in course_dict.items() %}
+                        <option value="{{ course_id }}">{{ course_title }}</option>
+                        {% endfor %}
+                    </select>
+                    <button class="btn btn-secondary" onclick="openUploadModal()">
+                        <i class="fas fa-upload"></i> Upload Recording
+                    </button>
+                </div>
+            </div>
+
+            <!-- Recordings by Course -->
+            {% if recordings_by_course %}
+            <div class="recordings-container">
+                {% for course_id, recordings in recordings_by_course.items() %}
+                <div class="course-recording-group" data-course="{{ course_id }}">
+                    <div class="course-header" onclick="toggleCourseRecordings('{{ course_id }}')">
+                        <div class="course-info">
+                            <h3>
+                                <span class="course-tag">{{ course_id }}</span>
+                                {{ course_dict[course_id] }}
+                            </h3>
+                            <span class="recording-count">{{ recordings|length }} recordings</span>
+                        </div>
+                        <i class="fas fa-chevron-down expand-icon"></i>
+                    </div>
+
+                    <div class="recordings-list collapsed" id="recordings-{{ course_id }}">
+                        {% for r in recordings %}
+                        <div class="recording-item"
+                            onclick="expandToVideoCard(this, '{{ course_id }}','{{ r.recordingID }}')">
+                            <div class="recording-thumbnail">
+                                <i class="fas fa-play-circle play-icon"></i>
+                                <span class="recording-duration">{{ r.duration }}</span>
+                            </div>
+                            <div class="recording-info">
+                                <h4>{{ r.title or "Untitled Session" }}</h4>
+                                <p class="recording-meta">
+                                    <span>{{ r.lecturerName or "You" }}</span> •
+                                    <span>{{ r.startTime.strftime('%b %d, %Y') }}</span>
+                                </p>
+                            </div>
+                            <div class="recording-actions">
+                                <a class="action-btn" href="{{ r.recordingLink }}" download title="Download">
+                                    <i class="fas fa-download"></i>
+                                </a>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="empty-state" style="margin-top: 20px;">
+                <div class="empty-icon"><i class="fas fa-folder-open"></i></div>
+                <h3>No Recordings Yet</h3>
+                <p>Recordings will appear here after sessions end.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Video Player Modal -->
+<div id="videoModal" class="modal video-modal">
+    <div class="modal-content video-modal-content">
+        <div class="modal-header">
+            <h2 class="modal-title" id="videoTitle"></h2>
+            <button class="close-btn" onclick="closeVideoModal()">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="modal-body video-modal-body">
+            <div class="video-player-container">
+                <div class="video-placeholder">
+                    <i class="fas fa-play-circle video-play-icon"></i>
+                    <p>Click to play recording</p>
+                </div>
+            </div>
+            <div class="video-info">
+                <h3 id="videoInfoTitle">Recording Title</h3>
+                <p id="videoInfoMeta">Duration</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Session Creation -->
+<div id="sessionModal" class="modal session-modal">
+    <div class="modal-content session-modal-content">
+        <div class="modal-header">
+            <h2 class="modal-title" id="sessionModalTitle">Create New Session</h2>
+            <button class="close-btn" onclick="closeSessionModal()">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="modal-body">
+            <form id="sessionForm" class="session-form">
+                <div class="form-row">
+                    <div class="form-group">
+                        <input type="hidden" id="sessionCourseID" name="courseID">
+                        <label for="sessionClassCode">Class Code *</label>
+                        <select id="sessionClassCode" name="classCode" required>
+                            <option value="">Select Class</option>
+                            {% for sc in scheduled_classes %}
+                            {% set course = course_dict.get(sc.courseID, 'Unknown Course') %}
+                            <option value="{{ sc.classCode }}">
+                                [{{ sc.classCode }}] {{ course }}
+                            </option>
+                            {% endfor %}
+                        </select>
+
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="sessionDate">Date *</label>
+                        <input type="date" id="sessionDate" name="date" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="sessionTime">Start Time *</label>
+                        <input type="time" id="sessionTime" name="time" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="sessionDuration">Duration (minutes) *</label>
+                        <select id="sessionDuration" name="duration" required>
+                            <option value="60">60 minutes</option>
+                            <option value="90">90 minutes</option>
+                            <option value="120">120 minutes</option>
+                            <option value="150">150 minutes</option>
+                            <option value="180">180 minutes</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline" onclick="closeSessionModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save"></i>
+                        Save Session
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Upload Recording Modal -->
+<div id="uploadRecordingModal" class="modal upload-modal">
+    <div class="modal-content upload-modal-content">
+        <div class="modal-header">
+            <h2 class="modal-title" id="uploadModalTitle">Upload Session Recording</h2>
+            <button class="close-btn" id="closeModalButton" onclick="closeUploadModal()">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="modal-body">
+            <form id="uploadRecordingForm" class="upload-form" method="POST" enctype="multipart/form-data">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="uploadSessionClassCode">Select Class *</label>
+                        <select id="uploadSessionClassCode" name="scheduled_class_id" required>
+                            <option value="">Select Class</option>
+                            {% for scheduled_class in scheduled_classes %}
+                            <option value="{{ scheduled_class.classCode }}">
+                                {{ scheduled_class.classCode }} - {{ scheduled_class.courseID }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="duration">Duration*</label>
+                        <input type="text" id="duration" name="duration" required readonly>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="recordingTitle">Recording Title *</label>
+                        <input type="text" id="recordingTitle" name="title" placeholder="Enter recording title" required
+                            style="width: 540px;">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="videoUpload">Upload Video *</label>
+                            <input type="file" id="videoUpload" name="video" accept="video/*" required
+                                onchange="handleFileSelect(event)">
+                            <label for="videoUpload" class="custom-file-upload">
+                                Choose File
+                            </label>
+                            <p class="file-name" id="file-name">No file chosen</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline" onclick="closeUploadModal()">Cancel</button>
+                    <button type="button" class="btn btn-primary" id="uploadButton" onclick="uploadConvertedFile()">
+                        <i class="fas fa-upload"></i> Upload
+                        <div id="loadingSpinner" class="spinner"></div>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Toast container -->
+<div id="toast" class="toast">
+    <div class="toast-content">
+        <div class="toast-icon"><i class="fas fa-info-circle"></i></div>
+        <div class="toast-message"><span id="toastMessage"></span></div>
+        <button class="toast-close" onclick="hideToast()"><i class="fas fa-times"></i></button>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.10.0/dist/ffmpeg.min.js"></script>
+<script>
+    // Global Variables
+    let sessionTimers = {};
+    let toastTimer = null;
+    let isSessionActive = false;
+    let isGridView = true;
+    let convertedFile = null;
+    let isConversionRunning = false;
+    let ffmpeg = null;
+    let currentVideoData = null;
+    const recordingsByCourse = JSON.parse(`{{ recordings_by_course | tojson | safe }}`);
+    const courseDict = JSON.parse(`{{ course_dict | tojson | safe }}`);
+
+    const SessionManager = {
+        currentSession: null,
+
+        hasActiveSession() {
+            return this.currentSession !== null;
+        },
+
+        startSession(sessionData) {
+            if (this.hasActiveSession()) {
+                showAlert('A session is already active. End the current session to start a new one.', 'warning');
+                return false;
+            }
+
+            // Backend request to activate session
+            fetch(`/lecturer/session/start/${sessionData.sessionID}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        this.currentSession = sessionData;
+                        this.displayLiveSession(sessionData);
+                        this.updateUIForActiveSession();
+                        this.startSessionTimer(sessionData.sessionID);
+                        isSessionActive = true;
+
+                        document.getElementById('liveSessionCount').textContent = '1';
+                        showAlert(`Session "${sessionData.title || 'Untitled'}" started successfully!`, 'success');
+                    } else {
+                        showAlert(data.message || 'Failed to start session', 'error');
+                    }
+                })
+                .catch(err => {
+                    console.error("Start session error:", err);
+                    showAlert('Error starting session.', 'error');
+                });
+
+            return true;
+        },
+
+        displayLiveSession(sessionData) {
+            const liveContainer = document.getElementById('liveSessionContainer');
+            const noLiveSession = document.getElementById('noLiveSession');
+            noLiveSession.style.display = 'none';
+            liveContainer.innerHTML = this.createLiveSessionCard(sessionData);
+            liveContainer.style.display = 'block';
+        },
+
+        hideLiveSession() {
+            const liveContainer = document.getElementById('liveSessionContainer');
+            const noLiveSession = document.getElementById('noLiveSession');
+            liveContainer.style.display = 'none';
+            liveContainer.innerHTML = '';
+            noLiveSession.style.display = 'block';
+        },
+
+        startSessionTimer(sessionId) {
+            let startTime = new Date();
+            sessionTimers[sessionId] = setInterval(() => {
+                const elapsed = new Date() - startTime;
+                const minutes = Math.floor(elapsed / 60000);
+                const seconds = Math.floor((elapsed % 60000) / 1000);
+                const timeString = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+                const timerElement = document.getElementById(`timer-${sessionId}`);
+                if (timerElement) {
+                    timerElement.textContent = timeString;
+                }
+            }, 1000);
+        }
+    };
+
+    // Initialize page
+    document.addEventListener('DOMContentLoaded', function () {
+        initializePage();
+        setupEventListeners();
+    });
+
+    function initializePage() {
+        // Set default date for session creation
+        const today = new Date().toISOString().split('T')[0];
+        const dateInput = document.getElementById('sessionDate');
+        if (dateInput) {
+            dateInput.value = today;
+            dateInput.min = today;
+        }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+        const nav = performance.getEntriesByType('navigation')[0];
+        const isReload = nav ? nav.type === 'reload'
+            : (performance.navigation && performance.navigation.type === 1);
+
+        if (isReload) {
+            showToast('Live sessions reloaded.', 'success');
+        }
+    });
+
+    function setupEventListeners() {
+        // Search functionality
+        const searchInput = document.getElementById('searchInput');
+        if (searchInput) {
+            searchInput.addEventListener('input', handleSearch);
+        }
+
+        // Load Course ID
+        const classCodeSelect = document.getElementById("sessionClassCode");
+        if (classCodeSelect) {
+            classCodeSelect.addEventListener("change", function () {
+                const selectedClassCode = this.value;
+                const course = Object.entries(courseDict).find(
+                    ([id, title]) => `[${selectedClassCode}] ${title}` === this.options[this.selectedIndex].text.trim()
+                );
+                if (course) {
+                    document.getElementById("sessionCourseID").value = course[0];
+                }
+            });
+        }
+
+        // Session form submission
+        const sessionForm = document.getElementById('sessionForm');
+        if (sessionForm) {
+            sessionForm.addEventListener('submit', handleSessionFormSubmit);
+        }
+
+        // Modal close on outside click
+        document.addEventListener('click', function (e) {
+            if (e.target.classList.contains('modal')) {
+                closeAllModals();
+            }
+        });
+    }
+
+    // Session Functions
+    function startSession(sessionId) {
+        fetch(`/lecturer/session/start/${sessionId}`, {
+            method: "POST"
+        })
+            .then(res => res.json())
+            .then(data => {
+                if (data.status === "success") {
+                    location.reload();
+                } else {
+                    showToast("Failed to start session.", "error");
+                }
+            })
+            .catch(() => showToast("Failed to start session (network error).", "error"));
+    }
+
+    function openSessionTab(e, sessionId) {
+        e.preventDefault();
+        const win = window.open('', '_blank');
+        win.location = `/lecturer/session-room/${sessionId}`;
+        return false;
+    }
+
+    // Modal Functions
+    function openQuickStartModal() {
+        const title = document.getElementById("sessionModalTitle");
+        title.textContent = 'Quick Start Session';
+        resetSessionForm();
+
+        const now = new Date();
+        document.getElementById("sessionDate").value = now.toISOString().split("T")[0];
+        document.getElementById("sessionTime").value = now.toTimeString().slice(0, 5);
+
+        showModal();
+    }
+
+    function quickStartSession(courseID, classCode) {
+        fetch("/lecturer/session/create", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                mode: "quick",
+                courseID,
+                classCode
+            })
+        })
+            .then(res => res.json())
+            .then(data => {
+                if (data.status === "success") {
+                    SessionManager.startSession(data.session);
+                } else {
+                    showAlert(data.message, "error");
+                }
+            });
+    }
+
+    function scheduleNewSession() {
+        document.getElementById("sessionModalTitle").textContent = "Schedule New Session";
+        resetSessionForm();
+        showModal();
+    }
+
+    function showModal() {
+        const modal = document.getElementById("sessionModal");
+        modal.style.display = "flex";
+        modal.classList.add("show");
+    }
+
+    function closeSessionModal() {
+        const modal = document.getElementById("sessionModal");
+        modal.style.display = "none";
+        modal.classList.remove("show");
+    }
+
+    function resetSessionForm() {
+        const form = document.getElementById("sessionForm");
+        form.reset();
+    }
+
+    function handleSessionFormSubmit(event) {
+        event.preventDefault();
+
+        const form = event.target;
+        const formData = new FormData(form);
+        const data = Object.fromEntries(formData.entries());
+        const sessionID = (data.sessionID || "").trim();
+        // keep your existing fields
+        const date = data.date;
+        const time = data.time;
+        const duration = parseInt(data.duration || 60);
+        const startTime = `${date}T${time}`;
+        const startDate = new Date(startTime);
+        const endDate = new Date(startDate.getTime() + duration * 60000);
+
+        // maintain current behavior
+        data.startTime = startTime;
+        data.endTime = endDate.toISOString().slice(0, 16);
+
+        const titleText = document.getElementById('sessionModalTitle').textContent;
+        data.mode = titleText.includes("Quick") ? "quick" : "schedule";
+
+        const url =  "/lecturer/session/create";
+        const method =  "POST";
+
+        fetch(url, {
+            method,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data)
+        })
+            .then(res => res.json())
+            .then(response => {
+                if (response.status === "success") {
+                    showToast("Session created successfully!", "success");
+                    setTimeout(() => location.reload(), 600);
+                } else {
+                    showToast(response.message || "Operation failed.", "error");
+                }
+            })
+            .catch(err => {
+                console.error("Fetch error:", err);
+                showToast("Server error. See console for details.", "error");
+            });
+    } 
+
+    function deleteSession(sessionId) {
+        if (SessionManager.hasActiveSession() && SessionManager.currentSession.id === sessionId) {
+            showAlert('Cannot delete an active session. End the session first.', 'warning');
+            return;
+        }
+
+        if (confirm('Are you sure you want to delete this session?')) {
+            fetch(`/lecturer/session/delete/${sessionId}`, {
+                method: "DELETE"
+            })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.status === "success") {
+                        showToast("Session deleted!", "success");
+                        document.querySelector(`[data-session-id="${sessionId}"]`)?.remove();
+                    } else {
+                        showToast(data.message || "Delete failed", "danger");
+                    }
+                });
+        }
+    }
+
+    // Filter and Search Functions
+    function handleSearch(event) {
+        const searchTerm = event.target.value.toLowerCase();
+        const sessionCards = document.querySelectorAll('.session-card');
+
+        sessionCards.forEach(card => {
+            const title = card.querySelector('.session-title')?.textContent.toLowerCase() || '';
+            const courseTag = card.querySelector('.course-tag')?.textContent.toLowerCase() || '';
+
+            if (title.includes(searchTerm) || courseTag.includes(searchTerm)) {
+                card.style.display = 'block';
+                card.classList.add('fade-in');
+            } else {
+                card.style.display = 'none';
+            }
+        });
+    }
+
+    function setActiveFilter(filter) {
+        // Update active tab
+        document.querySelectorAll('.filter-tab').forEach(tab => tab.classList.remove('active'));
+        document.querySelector(`[data-filter="${filter}"]`).classList.add('active');
+
+        // Apply filter
+        applyFilters();
+    }
+
+    // View Functions
+    function toggleViewMode() {
+        const container = document.getElementById('upcomingContainer');
+        const viewBtn = document.querySelector('.btn[onclick="toggleViewMode()"]');
+        const viewIcon = viewBtn.querySelector('.view-icon');
+        const viewText = viewBtn.querySelector('.view-text');
+
+        if (isGridView) {
+            container.classList.add('list-view');
+            viewIcon.className = 'fas fa-th view-icon';
+            viewText.textContent = 'List View';
+            isGridView = false;
+        } else {
+            container.classList.remove('list-view');
+            viewIcon.className = 'fas fa-th-large view-icon';
+            viewText.textContent = 'Grid View';
+            isGridView = true;
+        }
+
+        container.style.opacity = '0.5';
+        setTimeout(() => {
+            container.style.opacity = '1';
+        }, 200);
+    }
+
+    function changeView(viewType) {
+        const viewButtons = document.querySelectorAll('.view-btn');
+        const container = document.getElementById('upcomingContainer');
+
+        viewButtons.forEach(btn => {
+            btn.classList.remove('active');
+        });
+
+        document.querySelector(`[data-view="${viewType}"]`).classList.add('active');
+
+        if (viewType === 'list') {
+            container.classList.add('list-view');
+            isGridView = false;
+        } else {
+            container.classList.remove('list-view');
+            isGridView = true;
+        }
+    }
+
+    // Utility Functions
+    function showSessionAlert(message = "A session is already active. End the current session to start a new one.") {
+        const alertBox = document.getElementById("sessionAlert");
+        const alertMessage = document.getElementById("alertMessage");
+        alertMessage.textContent = message;
+        alertBox.style.display = "flex";
+    }
+
+    function closeAlert() {
+        document.getElementById("sessionAlert").style.display = "none";
+    }
+
+    function showToast(message, type = 'info', duration = 1000) {
+        const toast = document.getElementById('toast');
+        const toastMessage = document.getElementById('toastMessage');
+        const toastIcon = toast.querySelector('.toast-icon i');
+
+        if (!toast || !toastMessage || !toastIcon) return;
+
+        if (toastTimer) {
+            clearTimeout(toastTimer);
+            toastTimer = null;
+        }
+        toastMessage.textContent = message;
+        const iconMap = {
+            success: 'fas fa-check-circle',
+            error: 'fas fa-exclamation-circle',
+            warning: 'fas fa-exclamation-triangle',
+            info: 'fas fa-info-circle'
+        };
+        toastIcon.className = iconMap[type] || iconMap.info;
+
+        toast.classList.remove('success', 'error', 'warning', 'info');
+        toast.classList.add(type);
+
+        toast.classList.remove('show');
+        toast.offsetWidth;
+        toast.classList.add('show');
+        toastTimer = setTimeout(hideToast, duration);
+    }
+
+    function hideToast() {
+        const toast = document.getElementById('toast');
+        if (!toast) return;
+
+        toast.classList.remove('show');
+        if (toastTimer) {
+            clearTimeout(toastTimer);
+            toastTimer = null;
+        }
+    }
+
+    // Cleanup on page unload
+    window.addEventListener('beforeunload', function () {
+        // Clear fetch timers
+        Object.values(sessionTimers).forEach(timer => {
+            clearInterval(timer);
+        });
+    });
+
+    function showLoadingSpinner() {
+        document.getElementById('loadingSpinner').style.display = 'inline-block';
+    }
+
+    function hideLoadingSpinner() {
+        document.getElementById('loadingSpinner').style.display = 'none';
+    }
+
+    // This function is called when the user selects a video file
+    function handleFileSelect(event) {
+        const file = event.target.files[0];  // Get the selected file
+
+        // Check if the file is a valid video format
+        const validVideoFormats = ['video/mp4', 'video/mkv', 'video/avi', 'video/webm', 'video/flv'];
+        if (!validVideoFormats.includes(file.type)) {
+            showToast("Invalid file format! Please upload a valid video.");
+            return;
+        }
+
+        showLoadingSpinner();
+
+        // If the file is already MP4, skip conversion and just upload
+        if (file.type === 'video/mp4') {
+            document.getElementById('file-name').textContent = file.name;
+            document.getElementById('duration').value = "Fetching duration...";
+            getDuration(file);
+            convertedFile = file;  // Set the file directly for upload
+            hideLoadingSpinner();
+        } else {
+            // Convert the file to MP4 if it's not already MP4
+            convertToMp4(file);
+        }
+    }
+
+    // Convert the selected video to MP4 using ffmpeg.wasm
+    async function convertToMp4(file) {
+        try {
+            const { createFFmpeg, fetchFile } = FFmpeg;
+            ffmpeg = createFFmpeg({ log: true });
+
+            await ffmpeg.load();
+            const videoData = await fetchFile(file);
+            ffmpeg.FS('writeFile', file.name, videoData);
+
+            isConversionRunning = true;
+
+            await ffmpeg.run('-i', file.name, '-c:v', 'libx264', '-preset', 'fast', 'output.mp4');
+            const mp4Data = ffmpeg.FS('readFile', 'output.mp4');
+            const mp4Blob = new Blob([mp4Data.buffer], { type: 'video/mp4' });
+            convertedFile = new File([mp4Blob], 'converted_video.mp4', { type: 'video/mp4' });
+
+            const duration = await getDuration(convertedFile);
+            document.getElementById('duration').value = duration;
+            document.getElementById('file-name').textContent = convertedFile.name;
+
+            hideLoadingSpinner();
+            showToast("Conversion completed.", "success");
+        } catch (error) {
+            console.error("Error during conversion:", error);
+            showToast("File conversion failed.");
+            hideLoadingSpinner();
+        } finally {
+            isConversionRunning = false;
+        }
+    }
+
+    function stopConversion() {
+        if (isConversionRunning && ffmpeg) {
+            console.log("Stopping FFmpeg process...");
+            // Hide the loading spinner after stopping
+            hideLoadingSpinner();
+            // Stop the FFmpeg process to avoid memory access issues
+            ffmpeg.exit();  // Gracefully stop the FFmpeg instance
+            isConversionRunning = false;  // Reset the flag
+            console.log("Conversion process aborted.");
+        }
+    }
+
+
+    function getDuration(file) {
+        return new Promise((resolve, reject) => {
+            const videoElement = document.createElement('video');
+            videoElement.preload = 'metadata';
+
+            videoElement.onloadedmetadata = function () {
+                const duration = videoElement.duration;
+                const formattedDuration = formatDuration(duration);
+                resolve(formattedDuration);
+            };
+
+            videoElement.onerror = function () {
+                reject('Unable to fetch duration');
+            };
+
+            videoElement.src = URL.createObjectURL(file);
+        });
+    }
+
+    function formatDuration(seconds) {
+        const hours = Math.floor(seconds / 3600);
+        const minutes = Math.floor((seconds % 3600) / 60);
+        const secondsRemaining = Math.floor(seconds % 60);
+
+        return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${secondsRemaining.toString().padStart(2, '0')}`;
+    }
+
+    async function uploadConvertedFile() {
+        if (isConversionRunning) {
+            showToast("Video is still converting to MP4. Please wait until the conversion finishes, then click Upload.");
+            return;
+        }
+
+        if (!convertedFile) {
+            showToast("Please choose a video first (or wait for conversion to complete).");
+            return;
+        }
+
+        const cls = document.getElementById('uploadSessionClassCode').value;
+        const title = document.getElementById('recordingTitle').value.trim();
+        const duration = document.getElementById('duration').value.trim();
+
+        if (!cls) { alert("Please choose a class."); return; }
+        if (!duration || duration.toLowerCase().startsWith("fetching")) {
+            showToast("Please wait until the duration is computed."); return;
+        }
+
+        const formData = new FormData();
+        formData.append('scheduled_class_id', cls);
+        formData.append('video', convertedFile);
+        formData.append('title', title);
+        formData.append('duration', duration);
+
+        try {
+            const res = await fetch('/lecturer/upload-recording', { method: 'POST', body: formData });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || data.status !== 'success') {
+                throw new Error(data.message || `Upload failed (${res.status})`);
+            }
+            showToast("File uploaded successfully!");
+            closeUploadModal();
+            setTimeout(() => window.location.reload(), 200);
+        } catch (err) {
+            console.error(err);
+            showToast('Error uploading file: ' + err.message);
+        }
+    }
+
+    function openUploadModal() {
+        const modal = document.getElementById("uploadRecordingModal");
+        modal.style.display = "flex";
+        modal.classList.add("show");
+    }
+
+    function closeUploadModal() {
+        const modal = document.getElementById("uploadRecordingModal");
+        if (modal) {
+            modal.classList.remove("show");
+            modal.style.display = "none";
+        }
+
+        const form = document.getElementById("uploadRecordingForm");
+        if (form) form.reset();
+
+        const nameEl = document.getElementById("file-name");
+        if (nameEl) nameEl.textContent = "";
+
+        // stop video conversion if running, but don't recurse
+        if (typeof stopConversion === "function") {
+            try { stopConversion(); } catch (_) { }
+        }
+    }
+
+    document.getElementById('videoUpload').addEventListener('change', function (event) {
+        var fileName = event.target.files[0] ? event.target.files[0].name : 'No file chosen';
+        document.getElementById('file-name').textContent = fileName;
+    });
+
+
+    // === Recordings Functions === //
+    function initializeRecordings() {
+        const recordingsLists = document.querySelectorAll('.recordings-list');
+        recordingsLists.forEach(list => {
+            list.classList.add('collapsed');
+        });
+    }
+
+    function filterRecordings() {
+        const courseFilter = document.getElementById('recordingCourseFilter').value;
+        const courseGroups = document.querySelectorAll('.course-recording-group');
+
+        courseGroups.forEach(group => {
+            const courseMatch = !courseFilter || group.dataset.course === courseFilter;
+            group.style.display = courseMatch ? 'block' : 'none';
+        });
+    }
+
+    function toggleCourseRecordings(courseId) {
+        const recordingsList = document.getElementById(`recordings-${courseId}`);
+        const header = event.currentTarget;
+        const expandIcon = header.querySelector('.expand-icon');
+
+        if (recordingsList.classList.contains('collapsed')) {
+            recordingsList.classList.remove('collapsed');
+            recordingsList.classList.add('expanded');
+            header.classList.add('expanded');
+            expandIcon.style.transform = 'rotate(180deg)';
+        } else {
+            recordingsList.classList.remove('expanded');
+            recordingsList.classList.add('collapsed');
+            header.classList.remove('expanded');
+            expandIcon.style.transform = 'rotate(0deg)';
+        }
+    }
+
+    function expandToVideoCard(element, courseId, recordingId) {
+        const course = getCourseData(courseId);
+        const recording = recordingsByCourse[courseId]?.find(r => String(r.recordingID) === String(recordingId));
+        if (!recording) return;
+
+        const src = recording.recordingLink || '';
+
+        if (!(src.startsWith('/'))) {
+            console.warn('Invalid recordingLink (expected absolute path):', src);
+            return;
+        }
+
+        currentVideoData = {
+            courseId: String(courseId).toUpperCase(),
+            recordingId: recording.recordingID || recordingId,
+            link: src
+        };
+
+        document.getElementById("videoInfoTitle").textContent = recording.title || "Recording";
+        document.getElementById("videoInfoMeta").textContent = `Duration - ${recording.duration || "00:00:00"}`;
+
+        const wrap = document.querySelector('.video-player-container');
+        wrap.innerHTML = `
+            <video id="recordingPlayer" controls playsinline preload="metadata"
+                style="width:100%;max-height:50vh;border-radius:12px;background:#000">
+            ${src ? `<source src="${src}" type="video/mp4">` : ""}
+            Your browser does not support the video tag.
+            </video>
+        `;
+
+        const player = document.getElementById('recordingPlayer');
+        wrap.onclick = () => { if (player && player.paused) player.play(); };
+
+        document.getElementById("videoModal").classList.add("show");
+        document.getElementById("videoModal").style.display = "flex";
+    }
+
+    function backToRecordingsList() {
+        const recordingsContainer = document.querySelector('.recordings-container');
+        const videoCardsContainer = document.getElementById('videoCardsContainer');
+
+        recordingsContainer.style.display = 'block';
+        videoCardsContainer.style.display = 'none';
+    }
+
+    function closeVideoModal() {
+        const videoModal = document.getElementById('videoModal');
+        videoModal.classList.remove('show');
+        setTimeout(() => {
+            videoModal.style.display = 'none';
+        }, 300);
+        currentVideoData = null;
+    }
+
+    function downloadRecording(courseId, recordingId) {
+        if (typeof event !== 'undefined') event.stopPropagation();
+        const rec = getRecordingData(courseId, recordingId);
+        if (!rec || !rec.recordingLink) return; // no toast, just exit
+        const a = document.createElement('a');
+        a.href = rec.recordingLink;
+        a.download = '';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+    }
+
+    // Utility Functions
+    function getCourseData(courseId) {
+        return courseDict[courseId] || { name: 'Unknown Course', code: 'UNKNOWN' };
+    }
+
+    function getAllRecordingsForCourse(courseId) {
+        return recordingsByCourse[courseId] || [];
+    }
+
+    function getRecordingData(courseId, recordingId) {
+        const recordings = recordingsByCourse[courseId] || [];
+        return recordings.find(r => r.sessionID === recordingId) || {
+            title: 'Unknown',
+            duration: '0:00',
+            views: 0
+        };
+    }
+
+</script>
+
+{% endblock %}

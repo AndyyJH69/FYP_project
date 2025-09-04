@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Verify OTP{% endblock %}
+
+{% block content %}
+<div class="login-container">
+    <div class="login-left">
+        <img src="{{ url_for('static', filename='images/forget-pass.svg') }}" alt="OTP Verification Illustration">
+    </div>
+
+    <div class="login-right">
+        <div class="login-box">
+            <div class="login-header">
+                <h2>Verify Your Email</h2>
+                <p class="subtitle">We’ve sent a verification code to your email. Please enter the 4-digit code below.
+                </p>
+                <div class="timer" id="otp-timer">Code expires in: 04:59</div>
+            </div>
+
+            <form method="POST" id="otpForm" action="{{ url_for('verify_otp') }}">
+                <div class="input-group otp-container">
+                    <input type="text" class="otp-input" maxlength="1" required>
+                    <input type="text" class="otp-input" maxlength="1" required>
+                    <input type="text" class="otp-input" maxlength="1" required>
+                    <input type="text" class="otp-input" maxlength="1" required>
+                    <input type="hidden" name="otp" id="otpField" />
+                </div>
+                <button type="submit" class="login-button">
+                    <i class="fas fa-check-circle"></i> &nbsp; Verify Code
+                </button>
+            </form>
+
+            <div class="switch">
+                <a href="{{ url_for('forgot_password') }}">Resend Code</a> &nbsp; | &nbsp; <a
+                    href="{{ url_for('login') }}">Back to Login</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const inputs = document.querySelectorAll(".otp-input");
+    const otpField = document.getElementById("otpField");
+    const form = document.getElementById("otpForm");
+
+    inputs.forEach((input, index) => {
+        // Allow only digits
+        input.addEventListener("input", (e) => {
+            const value = e.target.value;
+
+            // Remove non-digit characters
+            if (!/^\d$/.test(value)) {
+                e.target.value = "";
+                return;
+            }
+
+            // Auto move to next
+            if (index < inputs.length - 1) {
+                inputs[index + 1].focus();
+            }
+        });
+
+        // Backspace handling
+        input.addEventListener("keydown", (e) => {
+            if (e.key === "Backspace" && input.value === "" && index > 0) {
+                inputs[index - 1].focus();
+            }
+        });
+    });
+
+    // Combine digits into hidden input
+    form.addEventListener("submit", (e) => {
+        let otp = "";
+        let isValid = true;
+
+        inputs.forEach((input) => {
+            if (!/^\d$/.test(input.value)) {
+                isValid = false;
+            }
+            otp += input.value.trim();
+        });
+
+        if (!isValid || otp.length !== 4) {
+            e.preventDefault();
+            alert("Please enter a valid 4-digit numeric OTP.");
+            return;
+        }
+
+        otpField.value = otp;
+    });
+
+    // Countdown timer
+    document.addEventListener("DOMContentLoaded", function () {
+        const otpExpiryTime = 5 * 60;
+        let timer = otpExpiryTime;
+        const timerElement = document.getElementById('otp-timer');
+
+        const countdown = setInterval(function () {
+            const minutes = Math.floor(timer / 60);
+            const seconds = timer % 60;
+
+            timerElement.textContent = `Code expires in: ${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
+
+            if (timer <= 0) {
+                clearInterval(countdown);
+                timerElement.textContent = "OTP expired!";
+            }
+            timer--;
+        }, 1000);
+    });
+</script>
+{% endblock %}

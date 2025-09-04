@@ -1,0 +1,543 @@
+{% extends "base.html" %}
+{% block title %}Quiz Results - Student{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/stu_quiz_results.css') }}">
+{% endblock %}
+
+{% block content %}
+<!-- Top Header -->
+<header class="top-header">
+    <div class="search-container">
+        <i class="fas fa-search search-icon"></i>
+        <input type="text" class="search-input" placeholder="Search ..." id="searchInput">
+    </div>
+
+    <div class="user-section">
+        <button class="notification-btn">
+            <i class="fas fa-bell"></i>
+        </button>
+
+        <div class="user-profile">
+            <div class="user-avatar">
+                {% if current_user.profile_pic %}
+                <img src="{{ url_for('static', filename='uploads/profile_pictures/' + current_user.profile_pic) }}"
+                    alt="Profile Picture">
+                {% else %}
+                {{ current_user.username[0].upper() if current_user and current_user.username else 'S' }}
+                {% endif %}
+            </div>
+            <div class="user-info">
+                <h4>{{ current_user.username if current_user and current_user.username else 'Student Name' }}</h4>
+                <p>{{ student_year }}</p>
+            </div>
+        </div>
+    </div>
+</header>
+
+<div class="dashboard-wrapper">
+    <!-- Student Sidebar Navigation -->
+    <aside class="sidebar">
+        <div class="logo-section">
+            <div class="logo-icon">
+                <i class="fas fa-graduation-cap"></i>
+            </div>
+        </div>
+
+        <nav class="nav-menu">
+            <a href="/student/dashboard" class="nav-link">
+                <i class="fas fa-home"></i>
+                Dashboard
+            </a>
+            <a href="/student/courses" class="nav-link">
+                <i class="fas fa-book"></i>
+                My Courses
+            </a>
+            <a href="/student/practice" class="nav-link">
+                <i class="fas fa-dumbbell"></i>
+                Practice
+            </a>
+            <a href="/student/session" class="nav-link">
+                <i class="fas fa-video"></i>
+                Live Classes
+            </a>
+            <a href="/student/quizzes" class="nav-link active">
+                <i class="fas fa-question-circle"></i>
+                Quizzes
+            </a>
+            <a href="/student/profile" class="nav-link">
+                <i class="fas fa-user"></i>
+                Profile
+            </a>
+            <a href="#" class="nav-link" onclick="confirmLogout(event)">
+                <i class="fas fa-sign-out-alt"></i>
+                Logout
+            </a>
+        </nav>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="main-area">
+        <!-- Quiz Results Banner -->
+        <div class="quiz-results-banner">
+            <div class="banner-content">
+                <h1 class="banner-title">Quiz Results</h1>
+                <p class="banner-subtitle">Review your completed quizzes</p>
+            </div>
+            <div class="banner-decorations">
+                <div class="dot green-dot"></div>
+                <div class="dot red-dot"></div>
+                <div class="dot blue-dot"></div>
+            </div>
+            <div class="banner-character">
+                <div class="character-icon">📊</div>
+            </div>
+        </div>
+
+        <!-- Quiz Results Content -->
+        <div class="quiz-results-content">
+            <!-- Filter Tabs -->
+            <div class="filter-tabs">
+                <button class="filter-tab active" data-filter="all">All Results</button>
+                <button class="filter-tab" data-filter="excellent">Excellent (90%+)</button>
+                <button class="filter-tab" data-filter="good">Good (80-89%)</button>
+                <button class="filter-tab" data-filter="average">Average (70-79%)</button>
+                <button class="filter-tab" data-filter="poor">Below Average (&lt;70%)</button>
+            </div>
+
+            <!-- Main Results List -->
+            <div id="resultsList" class="results-list"></div>
+            <div id="emptyState" style="display:none; color:#6b7280;">No results yet.</div>
+        </div>
+    </div>
+</div>
+<!-- Quiz Details Modal -->
+<div id="quizDetailsModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2 class="modal-title" id="modalTitle">Quiz Answer Details</h2>
+            <button class="close-btn" onclick="closeModal()">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="modal-body" id="modalBody">
+            <!-- Content will be dynamically loaded -->
+        </div>
+    </div>
+</div>
+
+<script>
+    // Function to get rank badge class
+    function getRankBadgeClass(rank) {
+        if (rank === 1) return 'rank-1';
+        if (rank === 2) return 'rank-2';
+        if (rank === 3) return 'rank-3';
+        return 'rank-other';
+    }
+
+    function renderLeaderboardHTML(items) {
+        const rows = items.map(s => {
+            const rankClass = getRankBadgeClass(s.rank);
+            const youClass = s.isCurrentUser ? ' current-user' : '';
+            return `
+      <div class="leaderboard-item${youClass}">
+        <div class="rank-badge ${rankClass}">${s.rank}</div>
+        <div class="student-info">
+          <div class="student-name">${s.isCurrentUser ? 'You' : s.name}</div>
+          <div class="student-score">${s.score_pct}% • ${s.time_taken_min} min</div>
+        </div>
+      </div>
+    `;
+        }).join('');
+
+        return `
+    <div class="quiz-leaderboard-section" style="margin-top:18px;">
+      <h4 class="leaderboard-title" style="display:flex;align-items:center;gap:8px;margin:0 0 10px;">
+        <i class="fas fa-trophy"></i> Quiz Rankings
+      </h4>
+      <div id="leaderboardList" class="mini-leaderboard">
+        ${rows || '<div style="color:#6b7280;">No leaderboard yet.</div>'}
+      </div>
+    </div>
+  `;
+    }
+
+    // Function to update leaderboard
+    function updateLeaderboard(quizId) {
+        const leaderboard = quizLeaderboards[quizId];
+        const leaderboardList = document.getElementById('leaderboardList');
+
+        if (!leaderboard) return;
+
+        leaderboardList.innerHTML = '';
+
+        leaderboard.forEach(student => {
+            const itemClass = student.isCurrentUser ? 'leaderboard-item current-user' : 'leaderboard-item';
+            const rankClass = getRankBadgeClass(student.rank);
+
+            const leaderboardItem = document.createElement('div');
+            leaderboardItem.className = itemClass;
+            leaderboardItem.innerHTML = `
+            <div class="rank-badge ${rankClass}">${student.rank}</div>
+            <div class="student-info">
+                <div class="student-name">${student.name}</div>
+                <div class="student-score">${student.score}% • ${student.time}</div>
+            </div>
+        `;
+
+            leaderboardList.appendChild(leaderboardItem);
+        });
+    }
+    const quizResults = {
+        '1': {
+            title: 'Database Fundamentals Quiz',
+            course: 'CS101',
+            score: 95,
+            date: 'Dec 15, 2024',
+            questions: [
+                {
+                    number: 1,
+                    text: "What does DBMS stand for?",
+                    correct: true,
+                    options: [
+                        { text: "Database Management System", isCorrect: true, selected: true },
+                        { text: "Data Business Management System", isCorrect: false, selected: false },
+                        { text: "Digital Base Management System", isCorrect: false, selected: false },
+                        { text: "Database Manipulation System", isCorrect: false, selected: false }
+                    ]
+                },
+                {
+                    number: 2,
+                    text: "Which of the following is NOT a type of database model?",
+                    correct: false,
+                    options: [
+                        { text: "Hierarchical", isCorrect: false, selected: false },
+                        { text: "Network", isCorrect: false, selected: false },
+                        { text: "Relational", isCorrect: false, selected: true },
+                        { text: "Sequential", isCorrect: true, selected: false }
+                    ]
+                },
+                {
+                    number: 3,
+                    text: "What is a primary key?",
+                    correct: true,
+                    options: [
+                        { text: "A field that can contain duplicate values", isCorrect: false, selected: false },
+                        { text: "A unique identifier for each record in a table", isCorrect: true, selected: true },
+                        { text: "A field that links two tables together", isCorrect: false, selected: false },
+                        { text: "A field that can be null", isCorrect: false, selected: false }
+                    ]
+                }
+            ]
+        },
+        '2': {
+            title: 'SQL Basics Assessment',
+            course: 'CS101',
+            score: 82,
+            date: 'Dec 12, 2024',
+            questions: [
+                {
+                    number: 1,
+                    text: "Which SQL command is used to retrieve data from a database?",
+                    correct: true,
+                    options: [
+                        { text: "GET", isCorrect: false, selected: false },
+                        { text: "SELECT", isCorrect: true, selected: true },
+                        { text: "RETRIEVE", isCorrect: false, selected: false },
+                        { text: "FETCH", isCorrect: false, selected: false }
+                    ]
+                },
+                {
+                    number: 2,
+                    text: "What does the WHERE clause do in SQL?",
+                    correct: false,
+                    options: [
+                        { text: "Sorts the results", isCorrect: false, selected: true },
+                        { text: "Filters records based on specified conditions", isCorrect: true, selected: false },
+                        { text: "Groups records together", isCorrect: false, selected: false },
+                        { text: "Joins multiple tables", isCorrect: false, selected: false }
+                    ]
+                }
+            ]
+        },
+        '3': {
+            title: 'Normalization Concepts',
+            course: 'CS101',
+            score: 68,
+            date: 'Dec 8, 2024',
+            questions: [
+                {
+                    number: 1,
+                    text: "What is the main purpose of database normalization?",
+                    correct: true,
+                    options: [
+                        { text: "To reduce data redundancy and improve data integrity", isCorrect: true, selected: true },
+                        { text: "To increase database size", isCorrect: false, selected: false },
+                        { text: "To make queries slower", isCorrect: false, selected: false },
+                        { text: "To complicate database design", isCorrect: false, selected: false }
+                    ]
+                },
+                {
+                    number: 2,
+                    text: "Which normal form eliminates partial dependencies?",
+                    correct: false,
+                    options: [
+                        { text: "First Normal Form (1NF)", isCorrect: false, selected: true },
+                        { text: "Second Normal Form (2NF)", isCorrect: true, selected: false },
+                        { text: "Third Normal Form (3NF)", isCorrect: false, selected: false },
+                        { text: "Fourth Normal Form (4NF)", isCorrect: false, selected: false }
+                    ]
+                }
+            ]
+        }
+    };
+
+    // Filter functionality
+    document.addEventListener('DOMContentLoaded', function () {
+        const filterTabs = document.querySelectorAll('.filter-tab');
+
+        filterTabs.forEach(tab => {
+            tab.addEventListener('click', function () {
+                filterTabs.forEach(t => t.classList.remove('active'));
+                this.classList.add('active');
+
+                const filter = this.getAttribute('data-filter');
+                // re-query NOW (cards are added later)
+                const quizCards = document.querySelectorAll('.quiz-result-card');
+
+                quizCards.forEach(card => {
+                    const score = parseInt(card.getAttribute('data-score'));
+                    let showCard = true;
+                    if (filter === 'excellent') showCard = score >= 90;
+                    else if (filter === 'good') showCard = score >= 80 && score < 90;
+                    else if (filter === 'average') showCard = score >= 70 && score < 80;
+                    else if (filter === 'poor') showCard = score < 70;
+                    card.style.display = showCard ? 'block' : 'none';
+                });
+            });
+        });
+
+        loadResults(); // keep this call
+    });
+
+    function letterToIndex(letter) {
+        if (!letter) return null;
+        const L = String(letter).trim().toUpperCase();
+        return { A: 0, B: 1, C: 2, D: 3 }[L] ?? null;
+    }
+
+    async function openQuizDetails(attemptId) {
+        const modal = document.getElementById('quizDetailsModal');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalBody = document.getElementById('modalBody');
+
+        let res, payload;
+        try {
+            res = await fetch(`/api/student/quiz-results/${encodeURIComponent(attemptId)}`, {
+                credentials: 'same-origin',
+                headers: { 'Accept': 'application/json' }
+            });
+            if (!res.ok) {
+                const txt = await res.text();
+                console.error('Detail HTTP', res.status, txt);
+                throw new Error(`HTTP ${res.status}`);
+            }
+            payload = await res.json();
+        } catch (err) {
+            console.error(err);
+            alert('Failed to load details');
+            return;
+        }
+
+        if (!payload?.success || !payload?.data) {
+            alert(payload?.message || 'Failed to load details');
+            return;
+        }
+
+        const qd = payload.data;
+        modalTitle.textContent = `${qd.quiz_title} - Answer Details`;
+
+        let content = `
+            <div style="margin-bottom:20px;padding:15px;background:#f8fafc;border-radius:10px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                <div>
+                    <h3 style="margin:0;color:var(--text-primary);">${qd.quiz_title}</h3>
+                    <p style="margin:5px 0 0 0;color:var(--text-secondary);font-size:14px;">
+                    Completed: ${qd.completed_date ?? '-'} • Score: ${qd.score_pct ?? 0}%
+                    </p>
+                </div>
+                <div style="text-align:right;">
+                    <div class="${badgeClass(qd.score_pct ?? 0)}" style="font-size:18px;">${qd.score_pct ?? 0}%</div>
+                </div>
+                </div>
+            </div>
+            `;
+
+        (qd.data ? qd.data.questions : qd.questions || []).forEach((q, qIdx) => {
+            const opts = q.options || [];
+            // Accept both shapes:
+            //  - New: q.correctIndex / response.selectedIndex
+            //  - Old: letters: q.correctOption / response.selectedLetter
+            const correctIdx = Number.isInteger(q.correctIndex)
+                ? q.correctIndex
+                : letterToIndex(q.correctOption || q.correctAnswer);
+
+            const selectedIdx = Number.isInteger(q.selectedIndex)
+                ? q.selectedIndex
+                : letterToIndex(q.selectedLetter || q.selectedOption);
+
+            const optionsHTML = opts.map((optText, i) => {
+                // If options already come as objects {text,isCorrect,selected}, keep supporting it:
+                const txt = typeof optText === 'string' ? optText : (optText.text ?? '');
+                const isCorrect = typeof optText === 'object' && 'isCorrect' in optText ? !!optText.isCorrect : (i === correctIdx);
+                const isSelected = typeof optText === 'object' && 'selected' in optText ? !!optText.selected : (i === selectedIdx);
+
+                const cls = isCorrect ? 'correct' : (isSelected ? 'incorrect' : 'neutral');
+                const icon = isCorrect && isSelected
+                    ? 'Correct Answer (Your Choice)'
+                    : isCorrect
+                        ? 'Correct Answer'
+                        : isSelected
+                            ? 'Your Choice (Incorrect)'
+                            : '';
+
+                return `
+                <div class="answer-option ${cls}">
+                    <span class="answer-icon">${icon}</span>
+                    <span>${txt}</span>
+                </div>`;
+            }).join('');
+
+            content += `
+                <div class="question-item">
+                <div class="question-number">Question ${q.number ?? (qIdx + 1)}</div>
+                <div class="question-text">${q.text || q.questionText || q.question || 'Untitled'}</div>
+                ${optionsHTML}
+                </div>`;
+        });
+
+        modalBody.innerHTML = content;
+        modal.classList.add('show');
+        modal.style.display = 'flex';
+    }
+
+
+    // Close modal
+    function closeModal() {
+        const modal = document.getElementById('quizDetailsModal');
+        modal.classList.remove('show');
+        modal.style.display = 'none';
+    }
+
+
+    // Search functionality
+    document.getElementById('searchInput').addEventListener('input', function (e) {
+        const searchTerm = e.target.value.toLowerCase();
+        const quizCards = document.querySelectorAll('.quiz-result-card');
+
+        quizCards.forEach(card => {
+            const title = card.querySelector('.quiz-title').textContent.toLowerCase();
+            const isVisible = title.includes(searchTerm);
+            card.style.display = isVisible ? 'block' : 'none';
+        });
+    });
+
+    // Close modal when clicking outside
+    window.addEventListener('click', function (e) {
+        const modal = document.getElementById('quizDetailsModal');
+        if (e.target === modal) {
+            closeModal();
+        }
+    });
+
+    // Handle ESC key to close modal
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            closeModal();
+        }
+    });
+
+    function renderResultCard(r) {
+        const card = document.createElement('div');
+        card.className = 'quiz-result-card';
+        card.dataset.score = r.score_pct;
+        card.dataset.category = bandFromPct(r.score_pct);
+        card.innerHTML = `
+    <div class="quiz-card-header">
+      <div class="quiz-info">
+        <h3 class="quiz-title">${r.quiz_title}</h3>
+        <div class="quiz-meta" style="display:flex; gap:14px; color:#6b7280;">
+          <div class="meta-item"><i class="fas fa-calendar"></i> <span>${r.completed_date}</span></div>
+          <div class="meta-item"><i class="fas fa-clock"></i> <span>${r.time_taken_min} min</span></div>
+          <div class="meta-item"><i class="fas fa-question"></i> <span>${r.total_questions} questions</span></div>
+        </div>
+      </div>
+      <div class="${badgeClass(r.score_pct)}">${r.score_pct}%</div>
+    </div>
+
+    <div class="quiz-stats" style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0 14px;">
+      <div class="stat-item"><div class="stat-value">${r.correct}/${r.total_questions}</div><div class="stat-label">Correct</div></div>
+      <div class="stat-item"><div class="stat-value">${r.incorrect}/${r.total_questions}</div><div class="stat-label">Incorrect</div></div>
+      <div class="stat-item"><div class="stat-value">${r.time_taken_min}</div><div class="stat-label">Time (min)</div></div>
+      <div class="stat-item"><div class="stat-value">${r.grade}</div><div class="stat-label">Grade</div></div>
+    </div>
+
+    <button class="view-details-btn" data-attempt="${r.qresponseID}">
+      <i class="fas fa-eye"></i><span>View Answer Details</span>
+    </button>
+  `;
+        card.querySelector('.view-details-btn').onclick = () => openQuizDetails(r.qresponseID);
+        return card;
+    }
+
+    async function loadResults() {
+        const listEl = document.getElementById('resultsList');
+        const emptyEl = document.getElementById('emptyState');
+        if (!listEl) return;
+
+        listEl.innerHTML = '';
+        if (emptyEl) { emptyEl.style.display = 'none'; emptyEl.textContent = 'No results yet.'; }
+
+        let res, data;
+        try {
+            res = await fetch('/api/student/quiz-results', { credentials: 'same-origin' });
+
+            if (!res.ok) {
+                const txt = await res.text();                 // <-- if it’s HTML (redirect/error), you’ll see it
+                console.error('Results HTTP', res.status, txt);
+                throw new Error(`HTTP ${res.status}`);
+            }
+
+            data = await res.json();
+        } catch (e) {
+            console.error('loadResults error', e);
+            if (emptyEl) { emptyEl.textContent = 'Failed to load results.'; emptyEl.style.display = 'block'; }
+            return;
+        }
+
+        if (!data.success) {
+            if (emptyEl) { emptyEl.textContent = data.message || 'Failed to load results.'; emptyEl.style.display = 'block'; }
+            return;
+        }
+
+        if (!data.results || !data.results.length) {
+            if (emptyEl) emptyEl.style.display = 'block';
+            return;
+        }
+
+        data.results.forEach(r => listEl.appendChild(renderResultCard(r)));
+        document.querySelector('.filter-tab.active')?.click();
+    }
+
+
+    function bandFromPct(p) {
+        if (p >= 90) return 'excellent';
+        if (p >= 80) return 'good';
+        if (p >= 70) return 'average';
+        return 'poor';
+    }
+    function badgeClass(p) { return `score-badge score-${bandFromPct(p)}`; }
+
+
+</script>
+{% endblock %}

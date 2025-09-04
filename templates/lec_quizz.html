@@ -1,0 +1,793 @@
+{% extends "base.html" %}
+{% block title %}Quiz Management{% endblock %}
+
+{% block content %}
+<!-- Top Header -->
+<header class="top-header">
+  <div class="search-container">
+    <i class="fas fa-search search-icon"></i>
+    <input type="text" class="search-input" placeholder="Search ..." id="globalSearch">
+  </div>
+
+  <div class="user-section">
+    <button class="notification-btn">
+      <i class="fas fa-bell"></i>
+    </button>
+
+    <div class="user-profile">
+      <div class="user-avatar">
+        {% if current_user.profile_pic %}
+        <img src="{{ url_for('static', filename='/uploads/profile_pictures/' + current_user.profile_pic) }}"
+          alt="Profile Picture">
+        {% else %}
+        {{ current_user.username[0].upper() if current_user and current_user.username else 'X' }}
+        {% endif %}
+      </div>
+      <div class="user-info">
+        <h4>{{ current_user.username if current_user else 'Dr. Johnson' }}</h4>
+        <p>Senior Lecturer</p>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="dashboard-wrapper">
+  <aside class="sidebar">
+    <div class="logo-section">
+      <div class="logo-icon">
+        <i class="fas fa-chalkboard-teacher"></i>
+      </div>
+    </div>
+
+    <nav class="nav-menu">
+      <a href="/lecturer/dashboard" class="nav-link">
+        <i class="fas fa-home"></i>
+        Dashboard
+      </a>
+      <a href="/lecturer/course-management" class="nav-link">
+        <i class="fas fa-book"></i>
+        Course Management
+      </a>
+      <a href="/lecturer/student-management" class="nav-link">
+        <i class="fas fa-users"></i>
+        Student Management
+      </a>
+      <a href="/lecturer/session" class="nav-link">
+        <i class="fas fa-video"></i>
+        Live Sessions
+      </a>
+      <a href="/lecturer/quiz-management" class="nav-link active">
+        <i class="fas fa-question-circle"></i>
+        Quiz Management
+      </a>
+      <a href="/lecturer/practice" class="nav-link">
+        <i class="fas fa-dumbbell"></i>
+        Question Bank
+      </a>
+      <a href="/lecturer/report" class="nav-link">
+        <i class="fas fa-chart-line"></i>
+        Reports
+      </a>
+      <a href="/lecturer/profile" class="nav-link">
+        <i class="fas fa-user"></i>
+        Profile
+      </a>
+      <a href="#" class="nav-link" onclick="confirmLogout(event)">
+        <i class="fas fa-sign-out-alt"></i>
+        Logout
+      </a>
+    </nav>
+  </aside>
+
+  <!-- Main Content -->
+  <div class="main-area">
+    <!-- Page Header -->
+    <div class="page-header">
+      <div class="header-content">
+        <h1 class="page-title">Quiz Management</h1>
+        <p class="page-subtitle">Manage the quiz library</p>
+      </div>
+      <div class="header-actions">
+        <button class="btn btn-primary" onclick="openCreateModal()">
+          <i class="fas fa-plus"></i>
+          Create Quiz
+        </button>
+      </div>
+    </div>
+
+    <!-- Filter Section -->
+    <div class="quiz-filters">
+      <div class="filter-tabs">
+        <button class="filter-tab active" data-filter="all">All Quizzes <span class="tab-count">6</span></button>
+        <button class="filter-tab" data-filter="scheduled">Scheduled <span class="tab-count">2</span></button>
+        <button class="filter-tab" data-filter="completed">Completed <span class="tab-count">2</span></button>
+      </div>
+
+      <div class="filter-controls">
+        <select class="filter-select" id="courseFilter">
+          <option value="">All Courses</option>
+          {% for c in courses %}
+          <option value="{{ (c.courseID or '')|lower }}">
+            {{ c.title or c.courseID }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="quiz-layout-wrapper">
+      <!-- Quiz Grid -->
+      <div class="quiz-grid" id="quizGrid">
+        {% for quiz in quizzes %}
+        <div class="quiz-card" data-quiz-id="{{ quiz.quizID }}" data-status="{{ quiz.status }}"
+          data-course="{{ quiz.courseID | lower }}">
+          <div class="card-header {{ quiz.status }}">
+            <div class="card-top">
+              <div class="status-badge {{ quiz.status }}">
+                {% if quiz.status == 'scheduled' %}
+                <i class="fas fa-calendar-alt"></i> Scheduled
+                {% elif quiz.status == 'completed' %}
+                <i class="fas fa-check-circle"></i> Completed
+                {% endif %}
+              </div>
+            </div>
+            <h3 class="quiz-title">{{ quiz.title }}</h3>
+            <p class="quiz-course">{{ quiz.courseTitle }}</p>
+            <div class="quiz-time">
+              <i class="fas fa-calendar-day"></i>
+              {{ quiz.createdAt.strftime('%B %d, %Y • %I:%M %p') if quiz.createdAt }}
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="quiz-metrics">
+              <div class="metric">
+                <div class="metric-value">{{ quiz.questions | length }}</div>
+                <div class="metric-label">Questions</div>
+              </div>
+              <div class="metric">
+                <div class="metric-value">{{ quiz.duration }} min</div>
+                <div class="metric-label">Duration</div>
+              </div>
+              <div class="metric">
+                <div class="metric-value">{{ quiz.responses or 0 }}</div>
+                <div class="metric-label">Responses</div>
+              </div>
+            </div>
+            <div class="card-actions">
+              {% if quiz.status == 'completed' %}
+              <button class="action-btn primary" onclick="viewResults('{{ quiz.quizID }}')">
+                <i class="fas fa-chart-bar"></i> View Results
+              </button>
+              {% endif %}
+
+              {% if quiz.status != 'completed' %}
+              <button class="action-btn primary" onclick="editQuiz('{{ quiz.quizID }}')">
+                <i class="fas fa-edit"></i> Edit
+              </button>
+              <button class="action-btn danger" onclick="handleDelete('{{ quiz.quizID }}', this)">
+                <i class="fas fa-trash"></i> Delete
+              </button>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <!-- Empty State (hidden by default) -->
+      <div class="empty-state" id="emptyState" style="display: none;">
+        <i class="fas fa-question-circle"></i>
+        <h3>No quizzes found</h3>
+        <p>Try adjusting your filters or create a new quiz to get started.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Results Modal -->
+<div id="resultsModal" class="modal">
+  <div class="modal-content" style="max-width: 900px;">
+    <div class="modal-header">
+      <h2 class="modal-title" id="resultsModalTitle">Quiz Results</h2>
+      <button class="close-btn" onclick="closeResultsModal()">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="results-header">
+        <div class="results-info">
+          <h3 id="resultsQuizTitle">Inheritance & Polymorphism</h3>
+          <p id="resultsQuizCourse">Object Oriented Programming</p>
+          <div class="results-meta">
+            <span id="resultsProgress">Question 7 of 10</span>
+          </div>
+        </div>
+        <div class="results-summary">
+          <div class="summary-stat">
+            <div class="summary-value" id="totalResponses">34</div>
+            <div class="summary-label">Total Responses</div>
+          </div>
+          <div class="summary-stat">
+            <div class="summary-value" id="avgScore">87%</div>
+            <div class="summary-label">Average Score</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="results-content">
+        <div class="chart-container">
+          <h4>Question Analysis</h4>
+          <div class="chart-wrapper" id="chartWrapper">
+          </div>
+        </div>
+
+        <div class="question-details" id="questionDetails">
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-primary" onclick="closeResultsModal(); return false;">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Create Quiz Modal -->
+<div id="createModal" class="modal">
+  <div class="modal-content" style="max-width: 900px;">
+    <div class="modal-header">
+      <h2 id="createModalTitle">Create New Quiz</h2>
+      <button class="close-btn" onclick="closeCreateModal()">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <!-- Quiz Metadata -->
+      <form id="createQuizForm" class="quiz-form">
+        <div class="form-group">
+          <label>Quiz Title</label>
+          <input type="text" name="title" class="form-input" required>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Course</label>
+            <select name="courseID" class="form-input" required>
+              <option value="">Select Course</option>
+              {% for course in courses %}
+              <option value="{{ course.courseID }}">{{ course.title }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Duration (minutes)</label>
+            <input type="number" name="duration" class="form-input" min="1" required>
+          </div>
+        </div>
+        <hr>
+        <div class="form-group">
+          <div id="questionContainer"></div>
+          <button type="button" class="btn btn-secondary btn-sm mt-2" style="width: 120px;" onclick="addQuestion()">+
+            Add Question</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeCreateModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="submitQuiz()">Create Quiz</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let editMode = false;
+  let editingQuizId = null;
+
+  document.addEventListener('DOMContentLoaded', function () {
+    initializeFilters();
+    initializeSearch();
+    updateTabCounts();
+    addQuestion();
+  });
+
+  // --- Filters & Search --- //
+  function initializeFilters() {
+    const filterTabs = document.querySelectorAll('.filter-tab');
+    const courseFilter = document.getElementById('courseFilter');
+
+    filterTabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        filterTabs.forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        filterQuizzes();
+      });
+    });
+
+    if (courseFilter) courseFilter.addEventListener('change', filterQuizzes);
+  }
+
+  // Search functionality
+  function initializeSearch() {
+    const searchInput = document.getElementById('globalSearch');
+    if (searchInput) {
+      searchInput.addEventListener('input', filterQuizzes);
+    }
+  }
+
+  // Filter quizzes based on active filters
+  function filterQuizzes() {
+    const activeTab = document.querySelector('.filter-tab.active');
+    const statusFilter = activeTab ? activeTab.dataset.filter : 'all';
+    const courseFilter = document.getElementById('courseFilter').value;
+    const searchTerm = document.getElementById('globalSearch').value.toLowerCase();
+
+    const quizCards = document.querySelectorAll('.quiz-card');
+    let visibleCount = 0;
+
+    quizCards.forEach(card => {
+      const cardStatus = card.dataset.status;
+      const cardCourse = card.dataset.course;
+      const cardDifficulty = card.dataset.difficulty;
+      const cardTitle = card.querySelector('.quiz-title').textContent.toLowerCase();
+
+      let visible = true;
+      // Status filter
+      if (statusFilter !== 'all' && cardStatus !== statusFilter) {
+        visible = false;
+      }
+      // Course filter
+      if (courseFilter && cardCourse !== courseFilter) {
+        visible = false;
+      }
+      // Search filter
+      if (searchTerm && !cardTitle.includes(searchTerm)) {
+        visible = false;
+      }
+      // Show/hide card
+      card.style.display = visible ? 'block' : 'none';
+      if (visible) visibleCount++;
+    });
+    // Show empty state if no quizzes match filters
+    const emptyState = document.getElementById('emptyState');
+    const quizGrid = document.getElementById('quizGrid');
+
+    if (visibleCount === 0) {
+      emptyState.style.display = 'block';
+      quizGrid.style.display = 'none';
+    } else {
+      emptyState.style.display = 'none';
+      quizGrid.style.display = 'grid';
+    }
+
+    updateTabCounts();
+  }
+
+  // Update tab counts
+  function updateTabCounts() {
+    const tabs = document.querySelectorAll('.filter-tab');
+
+    tabs.forEach(tab => {
+      const filter = tab.dataset.filter;
+      const quizCards = document.querySelectorAll('.quiz-card');
+      let count = 0;
+
+      if (filter === 'all') {
+        count = quizCards.length;
+      } else {
+        count = document.querySelectorAll(`[data-status="${filter}"]`).length;
+      }
+
+      const countElement = tab.querySelector('.tab-count');
+      if (countElement) {
+        countElement.textContent = count;
+      }
+    });
+  }
+
+  // --- Results Modal --- //
+  // Quiz action functions
+  async function viewResults(quizId) {
+    try {
+      const res = await fetch(`/api/quiz/${quizId}/results`);
+      const json = await res.json();
+      if (!json.success) { showToast(json.message || 'Failed to load results', 'error'); return; }
+
+      const data = json.data;
+      document.getElementById('resultsModalTitle').textContent = 'Quiz Results';
+      document.getElementById('resultsQuizTitle').textContent = data.title || '-';
+      document.getElementById('resultsQuizCourse').textContent = data.course || '-';
+      document.getElementById('resultsProgress').textContent = `${(data.questions || []).length} Questions`;
+      document.getElementById('totalResponses').textContent = data.totalResponses ?? 0;
+      document.getElementById('avgScore').textContent = (data.avgScore ?? 0) + '%';
+
+      renderBarChart(data.questions || []);
+      renderQuestionDetails(data.questions || []);
+
+      document.getElementById('resultsModal').classList.add('show');
+    } catch (e) {
+      console.error(e);
+      showToast('Server error while loading results', 'error');
+    }
+  }
+
+  function closeResultsModal() {
+    document.getElementById('resultsModal').classList.remove('show');
+  }
+
+  function renderBarChart(questions) {
+    const chartWrapper = document.getElementById('chartWrapper');
+
+    // header + clean slate
+    chartWrapper.innerHTML =
+      '<h5 style="margin-bottom: 1rem; font-size: 14px; color: var(--text-secondary);">Correct vs Incorrect Answers</h5>';
+
+    const chartBars = document.createElement('div');
+    chartBars.className = 'chart-bars';
+
+    const list = Array.isArray(questions) ? questions : [];
+
+    if (!list.length) {
+      const empty = document.createElement('div');
+      empty.style.cssText = 'padding:8px 0;color:var(--text-secondary);font-size:13px;';
+      empty.textContent = 'No question stats yet.';
+      chartBars.appendChild(empty);
+    }
+
+    list.forEach(question => {
+      const correct = Number(question.correct || 0);
+      const incorrect = Number(question.incorrect || 0);
+      const total = correct + incorrect;
+
+      const correctPercent = total ? (correct / total) * 100 : 0;
+      const incorrectPercent = total ? (incorrect / total) * 100 : 0;
+
+      const questionChart = document.createElement('div');
+      questionChart.style.marginBottom = '1rem';
+      questionChart.innerHTML = `
+      <div style="margin-bottom: 0.5rem; font-size: 13px; font-weight: 500; color: var(--text-primary);">
+        Question ${question.number ?? ''}
+      </div>
+
+      <div class="chart-bar">
+        <div class="bar-label">Correct</div>
+        <div class="bar-container">
+          <div class="bar-fill bar-correct" style="width: ${correctPercent}%;"><span>${correct}</span></div>
+        </div>
+        <div class="bar-value">${correct}</div>
+      </div>
+
+      <div class="chart-bar">
+        <div class="bar-label">Incorrect</div>
+        <div class="bar-container">
+          <div class="bar-fill bar-incorrect" style="width: ${incorrectPercent}%;"><span>${incorrect}</span></div>
+        </div>
+        <div class="bar-value">${incorrect}</div>
+      </div>
+    `;
+
+      chartBars.appendChild(questionChart);
+    });
+
+    chartWrapper.appendChild(chartBars);
+  }
+
+
+  function renderQuestionDetails(questions) {
+    const container = document.getElementById('questionDetails');
+    container.innerHTML = `<h4>Question Summary</h4><div class="question-list" id="questionList"></div>`;
+    const list = document.getElementById('questionList');
+
+    questions.forEach(q => {
+      const acc = q.accuracy ?? 0;
+      let cls = 'accuracy-high';
+      if (acc < 70) cls = 'accuracy-low';
+      else if (acc < 85) cls = 'accuracy-medium';
+
+      const item = document.createElement('div');
+      item.className = 'question-item';
+      item.innerHTML = `
+        <span class="question-number">Q${q.number ?? q.questionID}</span>
+        <span class="question-accuracy ${cls}">${acc}%</span>`;
+      list.appendChild(item);
+    });
+  }
+
+
+
+  // --- Create/Edit Quiz --- //
+  function openCreateModal() {
+    const modal = document.getElementById('createModal');
+    if (modal) modal.classList.add('show');
+    const titleEl = document.getElementById('createModalTitle') ||
+      modal?.querySelector('.modal-header h2');
+    const submitBtn = document.getElementById('createModalSubmitBtn') ||
+      modal?.querySelector('.modal-footer .btn.btn-primary');
+    if (titleEl) titleEl.textContent = editMode ? 'Edit Quiz' : 'Create New Quiz';
+    if (submitBtn) submitBtn.textContent = editMode ? 'Save Changes' : 'Create Quiz';
+  }
+
+  function closeCreateModal() {
+    const modal = document.getElementById('createModal');
+    if (modal) modal.classList.remove('show');
+    // reset 
+    const form = document.getElementById('createQuizForm');
+    if (form) form.reset();
+    const container = document.getElementById('questionContainer');
+    if (container) container.innerHTML = '';
+
+    editMode = false;
+    editingQuizId = null;
+
+    if (typeof addQuestion === 'function') addQuestion();
+
+    const titleEl = document.getElementById('createModalTitle') ||
+      modal?.querySelector('.modal-header h2');
+    const submitBtn = document.getElementById('createModalSubmitBtn') ||
+      modal?.querySelector('.modal-footer .btn.btn-primary');
+
+    if (titleEl) titleEl.textContent = 'Create New Quiz';
+    if (submitBtn) submitBtn.textContent = 'Create Quiz';
+  }
+
+  async function submitQuiz() {
+    const form = document.getElementById('createQuizForm');
+    if (!form.checkValidity()) {
+      form.reportValidity();
+      return;
+    }
+
+    const formData = new FormData(form);
+    const blocks = document.querySelectorAll('.question-block');
+    if (blocks.length === 0) {
+      showToast("Please add at least one question.", "error");
+      return;
+    }
+
+    const questions = [];
+    blocks.forEach((block, i) => {
+      const questionText = block.querySelector('[name^="questionText"]')?.value || null;
+      const optionA = block.querySelector('[name^="optionA"]')?.value || null;
+      const optionB = block.querySelector('[name^="optionB"]')?.value || null;
+      const optionC = block.querySelector('[name^="optionC"]')?.value || null;
+      const optionD = block.querySelector('[name^="optionD"]')?.value || null;
+      const correctOption = block.querySelector('[name^="answer"]')?.value || null;
+
+      questions.push({
+        questionID: `Q${i + 1}`,
+        questionText,
+        options: [optionA, optionB, optionC, optionD],
+        correctOption
+      });
+
+    });
+
+    const payload = {
+      title: form.querySelector('[name="title"]').value,
+      courseID: form.querySelector('[name="courseID"]').value,
+      duration: parseInt(form.querySelector('[name="duration"]').value),
+      questions
+    };
+
+    try {
+      const url = editMode ? `/api/quiz/${editingQuizId}` : '/lecturer/quiz-management';
+      const method = editMode ? 'PUT' : 'POST';
+
+      const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const json = await res.json();
+
+      if (!json.success) { showToast(json.message || 'Operation failed.', 'error'); return; }
+
+      showToast(editMode ? 'Quiz updated successfully!' : 'Quiz created successfully!', 'success');
+      closeCreateModal();
+      setTimeout(() => window.location.reload(), 800);
+    } catch (e) {
+      console.error(e);
+      showToast('Server error occurred.', 'error');
+    }
+  }
+
+  async function editQuiz(quizId) {
+    try {
+      let res = await fetch(`/api/quiz/${quizId}`);
+      if (!res.ok) res = await fetch(`/api/get_quiz/${quizId}`);
+      const json = await res.json();
+
+      if (json.success === false || json.error) {
+        showToast(json.message || json.error || 'Quiz not found', 'error');
+        return;
+      }
+
+      const q = json.data || json;
+      editMode = true; editingQuizId = q.quizID || quizId;
+      const form = document.getElementById('createQuizForm');
+      const container = document.getElementById('questionContainer');
+      container.innerHTML = '';
+      form.querySelector('[name="title"]').value = q.title || '';
+      form.querySelector('[name="courseID"]').value = q.courseID || '';
+      form.querySelector('[name="duration"]').value = q.duration || 1;
+      (q.questions || []).forEach((qq, idx) => addQuestionPrefill(idx, qq));
+      openCreateModal();
+    } catch (e) {
+      console.error(e);
+      showToast('Server error while loading quiz', 'error');
+    }
+  }
+
+  function addQuestionPrefill(i, qq) {
+    const container = document.getElementById('questionContainer');
+    const div = document.createElement('div');
+    div.classList.add('question-block', 'form-group');
+    div.setAttribute('id', `question-${i}`);
+    div.setAttribute('data-index', i);
+
+    const opts = qq.options || ["", "", "", ""];
+    const correct = (qq.correctOption || '').toUpperCase();
+
+    div.innerHTML = `
+      <div class="form-group">
+        <label class="form-label question-number">Question ${i + 1}</label>
+        <input type="text" name="questionText${i}" class="form-input" value="${qq.questionText || ''}" required>
+      </div>
+      <div class="form-row">
+        <input type="text" name="optionA${i}" class="form-input" value="${opts[0] || ''}" placeholder="Option A" required>
+        <input type="text" name="optionB${i}" class="form-input" value="${opts[1] || ''}" placeholder="Option B" required>
+      </div>
+      <div class="form-row">
+        <input type="text" name="optionC${i}" class="form-input" value="${opts[2] || ''}" placeholder="Option C" required>
+        <input type="text" name="optionD${i}" class="form-input" value="${opts[3] || ''}" placeholder="Option D" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Correct Answer</label>
+        <select name="answer${i}" class="form-input" required>
+          <option value="">Select</option>
+          <option value="A" ${correct === 'A' ? 'selected' : ''}>A</option>
+          <option value="B" ${correct === 'B' ? 'selected' : ''}>B</option>
+          <option value="C" ${correct === 'C' ? 'selected' : ''}>C</option>
+          <option value="D" ${correct === 'D' ? 'selected' : ''}>D</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <button type="button" class="btn btn-danger btn-sm remove-question-btn" style="width:135px; margin-bottom:10px">Remove Question</button>
+      </div>
+      <hr/>`;
+
+    div.querySelector('.remove-question-btn').addEventListener('click', () => { div.remove(); renumberQuestions(); });
+    container.appendChild(div);
+  }
+
+  function addQuestion() {
+    const container = document.getElementById('questionContainer');
+    const usedIndexes = Array.from(container.children).map(div => parseInt(div.getAttribute('data-index')));
+    let newIndex = 0;
+    while (usedIndexes.includes(newIndex)) newIndex++;
+
+    const questionDiv = document.createElement('div');
+    questionDiv.classList.add('question-block', 'form-group');
+    questionDiv.setAttribute('id', `question-${newIndex}`);
+    questionDiv.setAttribute('data-index', newIndex);
+
+    const questionNumber = container.children.length + 1;
+
+    questionDiv.innerHTML = `
+    <div class="form-group">
+      <label class="form-label question-number">Question ${questionNumber}</label>
+      <input type="text" name="questionText${newIndex}" class="form-input" placeholder="Enter question text" required>
+    </div>
+
+    <div class="form-row">
+      <input type="text" name="optionA${newIndex}" class="form-input" placeholder="Option A" required>
+      <input type="text" name="optionB${newIndex}" class="form-input" placeholder="Option B" required>
+    </div>
+    <div class="form-row">
+      <input type="text" name="optionC${newIndex}" class="form-input" placeholder="Option C" required>
+      <input type="text" name="optionD${newIndex}" class="form-input" placeholder="Option D" required>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Correct Answer</label>
+      <select name="answer${newIndex}" class="form-input" required>
+        <option value="">Select</option>
+        <option value="A">A</option>
+        <option value="B">B</option>
+        <option value="C">C</option>
+        <option value="D">D</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <button type="button" class="btn btn-danger btn-sm remove-question-btn" style="width:135px; margin-bottom:10px">Remove Question</button>
+    </div>
+    <hr/>
+  `;
+
+    questionDiv.querySelector('.remove-question-btn').addEventListener('click', () => {
+      questionDiv.remove();
+      renumberQuestions();
+    });
+
+    container.appendChild(questionDiv);
+  }
+
+  function renumberQuestions() {
+    const blocks = document.querySelectorAll('.question-block');
+    blocks.forEach((block, index) => {
+      const label = block.querySelector('.question-number');
+      if (label) label.textContent = `Question ${index + 1}`;
+    });
+  }
+
+  function removeQuestion(id) {
+    const elem = document.getElementById(`question-${id}`);
+    if (elem) {
+      elem.remove();
+      renumberQuestions();
+    }
+  }
+
+  // --- Delete --- //
+  async function handleDelete(quizId, btn) {
+    const card = btn.closest('.quiz-card');
+    const status = card?.dataset.status;
+    if (status !== 'scheduled') { showToast('Only scheduled quizzes can be deleted.', 'error'); return; }
+    if (!confirm('Delete this quiz? This action cannot be undone.')) return;
+
+    try {
+      const res = await fetch(`/api/quiz/${encodeURIComponent(quizId)}`, {
+        method: 'DELETE',
+        credentials: 'same-origin'
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) return showToast(json.message || 'Failed to delete quiz', 'error');
+
+      card.remove();
+      updateTabCounts();
+      filterQuizzes();
+      showToast('Quiz deleted successfully!', 'success');
+    } catch (e) {
+      console.error(e); showToast('Server error while deleting quiz', 'error');
+    }
+  }
+
+  // --- Toast ---//
+  function showToast(message, type = 'info') {
+    const existingToast = document.querySelector('.toast');
+    if (existingToast) {
+      existingToast.remove();
+    }
+
+    const toast = document.createElement('div');
+    toast.className = 'toast';
+    toast.style.cssText = `
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        background: ${type === 'success' ? '#10b981' : type === 'error' ? '#ef4444' : '#3b82f6'};
+        color: white;
+        padding: 12px 20px;
+        border-radius: 8px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        z-index: 10001;
+        font-size: 14px;
+        font-weight: 500;
+        opacity: 0;
+        transform: translateX(100%);
+        transition: all 0.3s ease;
+    `;
+    toast.textContent = message;
+
+    document.body.appendChild(toast);
+
+    setTimeout(() => {
+      toast.style.opacity = '1';
+      toast.style.transform = 'translateX(0)';
+    }, 100);
+
+    setTimeout(() => {
+      toast.style.opacity = '0';
+      toast.style.transform = 'translateX(100%)';
+      setTimeout(() => toast.remove(), 300);
+    }, 3000);
+  }
+
+</script>
+{% endblock %}

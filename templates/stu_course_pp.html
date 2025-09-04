@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+{% block title %}{{ course.title if course else 'Course Details' }} - People{% endblock %}
+
+{% block content %}
+<!-- Top Header -->
+<header class="top-header">
+    <div class="search-container">
+        <i class="fas fa-search search-icon"></i>
+        <input type="text" class="search-input" placeholder="Search people..." id="searchInput">
+    </div>
+
+    <div class="user-section">
+        <button class="notification-btn">
+            <i class="fas fa-bell"></i>
+        </button>
+
+        <div class="user-profile">
+            <div class="user-avatar">
+                {% if current_user.profile_pic %}
+                <img src="{{ url_for('static', filename='uploads/profile_pictures/' + current_user.profile_pic) }}"
+                    alt="Profile Picture">
+                {% else %}
+                {{ current_user.username[0].upper() if current_user and current_user.username else 'S' }}
+                {% endif %}
+            </div>
+            <div class="user-info">
+                <h4>{{ current_user.username if current_user and current_user.username else 'Student Name' }}</h4>
+                <p>{{ student_year }}</p>
+            </div>
+        </div>
+    </div>
+</header>
+
+<div class="dashboard-wrapper">
+    <!-- Student Sidebar Navigation -->
+    <aside class="sidebar">
+        <div class="logo-section">
+            <div class="logo-icon">
+                <i class="fas fa-graduation-cap"></i>
+            </div>
+        </div>
+
+        <nav class="nav-menu">
+            <a href="/student/dashboard" class="nav-link">
+                <i class="fas fa-home"></i>
+                Dashboard
+            </a>
+            <a href="/student/courses" class="nav-link active">
+                <i class="fas fa-book"></i>
+                My Courses
+            </a>
+            <a href="/student/practice" class="nav-link">
+                <i class="fas fa-dumbbell"></i>
+                Practice
+            </a>
+            <a href="/student/session" class="nav-link">
+                <i class="fas fa-video"></i>
+                Live Classes
+            </a>
+            <a href="/student/quizzes" class="nav-link">
+                <i class="fas fa-question-circle"></i>
+                Quizzes
+            </a>
+            <a href="/student/profile" class="nav-link">
+                <i class="fas fa-user"></i>
+                Profile
+            </a>
+            <a href="#" class="nav-link" onclick="confirmLogout(event)">
+                <i class="fas fa-sign-out-alt"></i>
+                Logout
+            </a>
+        </nav>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="main-area">
+        <!-- Course Header Banner -->
+        <div class="course-header-banner">
+            <a href="/student/courses" class="back-btn" style="text-decoration: none;">
+                <i class="fas fa-arrow-left"></i>
+                Back to Courses
+            </a>
+            <div class="course-header-content">
+                <div class="course-code">{{ course.code if course else 'BMCS2173' }}</div>
+                <h1 class="course-title">{{ course.title if course else 'Graphic Programming' }}</h1>
+                <div class="course-semester">{{ course.semester if course else '202505 Semester PG' }}</div>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="nav-tabs">
+            <a href="/student/course-details/{{ class_code }}" class="nav-tab" style="text-decoration: none;">
+                <i class="fas fa-stream"></i> Stream
+            </a>
+            <a href="/student/course-materials/{{ class_code }}" class="nav-tab" style="text-decoration: none;">
+                <i class="fas fa-folder"></i> Materials
+            </a>
+            <a href="/student/course-people/{{ class_code }}" class="nav-tab active" style="text-decoration: none;">
+                <i class="fas fa-users"></i> People
+            </a>
+        </div>
+
+        <!-- People Content -->
+        <div class="people-content">
+            <div class="content-layout">
+                <!-- Main People Section -->
+                <div class="people-main">
+                    <!-- Lecturer Section -->
+                    <div class="people-section">
+                        <div class="section-header">
+                            <div class="section-icon lecturer-icon">
+                                <i class="fas fa-chalkboard-teacher"></i>
+                            </div>
+                            <h2 class="section-title">Lecturer</h2>
+                        </div>
+
+                        <div class="people-list">
+                            {% if lecturer %}
+                            <div class="person-item">
+                                <div class="person-avatar lecturer-avatar">
+                                    {% if lecturer.profile_pic %}
+                                    <img src="{{ url_for('static', filename='uploads/profile_pictures/' + lecturer.profile_pic) }}"
+                                        alt="Lecturer Avatar">
+                                    {% else %}
+                                    {{ lecturer.name[0].upper() if lecturer.name else 'T' }}
+                                    {% endif %}
+                                </div>
+                                <div class="person-info">
+                                    <h3 class="person-name">{{ lecturer.name }}</h3>
+                                    <div class="person-meta">
+                                        <span class="person-role">Lecturer</span>
+                                    </div>
+                                </div>
+                                <div class="person-actions">
+                                    <button class="action-btn email-btn"
+                                        onclick="emailLecturer('{{ lecturer.lecturerID }}', '{{ lecturer.email }}')">
+                                        <i class="fas fa-envelope"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Classmates Section -->
+                    <div class="people-section">
+                        <div class="section-header">
+                            <div class="section-icon student-icon">
+                                <i class="fas fa-users"></i>
+                            </div>
+                            <h2 class="section-title">Classmates</h2>
+                            <div class="student-count" style="margin-right:0;">{{ students|length if students else '41' }} students</div>
+                        </div>
+
+                        <div class="people-list">
+                            {% if students %}
+                            {% for student in students %}
+                            <div class="person-item" data-name="{{ student.name.lower() }}">
+                                <div class="person-avatar student-avatar">
+                                    {% if student.profile_pic %}
+                                    <img src="{{ url_for('static', filename='uploads/profile_pictures/' + student.profile_pic) }}"
+                                        alt="Student Avatar">
+                                    {% else %}
+                                    {{ student.name[0].upper() if student.name else 'S' }}
+                                    {% endif %}
+                                </div>
+                                <div class="person-info">
+                                    <h3 class="person-name">{{ student.name }}</h3>
+                                    <div class="person-meta">
+                                        <span class="person-role">Student</span>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Search functionality
+    document.getElementById('searchInput').addEventListener('input', function (e) {
+        const searchTerm = e.target.value.toLowerCase();
+        const personItems = document.querySelectorAll('.person-item');
+
+        personItems.forEach(item => {
+            const name = item.querySelector('.person-name').textContent.toLowerCase();
+            const dataName = item.getAttribute('data-name') || name;
+
+            if (name.includes(searchTerm) || dataName.includes(searchTerm)) {
+                item.style.display = 'flex';
+            } else {
+                item.style.display = 'none';
+            }
+        });
+
+        // Update student count after filtering
+        updateStudentCount();
+    });
+
+    // Update student count
+    function updateStudentCount() {
+        const visibleStudents = document.querySelectorAll('.people-section:last-child .person-item[style*="flex"], .people-section:last-child .person-item:not([style*="none"])');
+        const studentCountElement = document.querySelector('.student-count');
+        if (studentCountElement) {
+            const count = Array.from(visibleStudents).filter(item =>
+                !item.style.display || item.style.display !== 'none'
+            ).length;
+            studentCountElement.textContent = count + ' students';
+        }
+    }
+
+    // Action functions
+    function emailLecturer(lecturer_id, email) {
+        if (email) {
+            window.location.href = `mailto:${email}`;
+        } else {
+            alert(`Emailing Lecturer with ID: ${lecturer_id}`);
+        }
+    }
+</script>
+{% endblock %}

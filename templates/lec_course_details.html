@@ -1,0 +1,440 @@
+{% extends "base.html" %}
+{% block title %}{{ course.title if course else 'Course Details' }}{% endblock %}
+
+{% block content %}
+<header class="top-header">
+    <div class="search-container">
+        <i class="fas fa-search search-icon"></i>
+        <input type="text" class="search-input" placeholder="Search ...">
+    </div>
+    <div class="user-section">
+        <button class="notification-btn"><i class="fas fa-bell"></i></button>
+        <div class="user-profile">
+            <div class="user-avatar">
+                {% if current_user.profile_pic %}
+                <img src="{{ url_for('static', filename='/uploads/profile_pictures/' + current_user.profile_pic) }}">
+                {% else %}{{ current_user.username[0].upper() if current_user else 'L' }}{% endif %}
+            </div>
+            <div class="user-info">
+                <h4>{{ current_user.username }}</h4>
+                <p>Lecturer</p>
+            </div>
+        </div>
+    </div>
+</header>
+
+<div class="dashboard-wrapper">
+    <aside class="sidebar">
+        <div class="logo-section">
+            <div class="logo-icon">
+                <i class="fas fa-chalkboard-teacher"></i>
+            </div>
+        </div>
+
+        <nav class="nav-menu">
+            <a href="/lecturer/dashboard" class="nav-link">
+                <i class="fas fa-home"></i>
+                Dashboard
+            </a>
+            <a href="/lecturer/course-management" class="nav-link active">
+                <i class="fas fa-book"></i>
+                Course Management
+            </a>
+            <a href="/lecturer/student-management" class="nav-link">
+                <i class="fas fa-users"></i>
+                Student Management
+            </a>
+            <a href="/lecturer/session" class="nav-link">
+                <i class="fas fa-video"></i>
+                Live Sessions
+            </a>
+            <a href="/lecturer/quiz-management" class="nav-link">
+                <i class="fas fa-question-circle"></i>
+                Quiz Management
+            </a>
+            <a href="/lecturer/practice" class="nav-link">
+                <i class="fas fa-dumbbell"></i>
+                Question Bank
+            </a>
+            <a href="/lecturer/report" class="nav-link">
+                <i class="fas fa-chart-line"></i>
+                Reports
+            </a>
+            <a href="/lecturer/profile" class="nav-link">
+                <i class="fas fa-user"></i>
+                Profile
+            </a>
+            <a href="#" class="nav-link" onclick="confirmLogout(event)">
+                <i class="fas fa-sign-out-alt"></i>
+                Logout
+            </a>
+        </nav>
+    </aside>
+
+
+    <div class="main-area">
+        <div class="course-header-banner">
+            <a href="/lecturer/course-management" class="back-btn" style="text-decoration: none;">
+                <i class="fas fa-arrow-left"></i>
+                Back to Courses
+            </a>
+            <div class="course-header-content">
+                <div class="course-code">{{ course.code if course else 'BMCS2173' }}</div>
+                <h1 class="course-title">{{ course.title if course else 'Graphic Programming' }}</h1>
+                <div class="course-semester">{{ course.semester if course else '202505 Semester PG' }}</div>
+            </div>
+        </div>
+
+        <div class="nav-tabs">
+            <a href="/lecturer/course-details/{{ class_code }}" class="nav-tab active" style="text-decoration: none;"><i
+                    class="fas fa-stream"></i>
+                Stream</a>
+            <a href="/lecturer/course-materials/{{ class_code }}" class="nav-tab" style="text-decoration: none;"><i
+                    class="fas fa-folder"></i>
+                Materials</a>
+            <a href="/lecturer/course-people/{{ class_code }}" class="nav-tab" style="text-decoration: none;"><i
+                    class="fas fa-users"></i> People</a>
+        </div>
+
+        <div class="content-layout">
+            <div class="left-sidebar">
+                <div class="sidebar-section">
+                    <h3>Live Class</h3>
+                    {% if live_session %}
+                    <div class="live-class-card">
+                        <div class="live-class-info">
+                            <div class="class-status"><i class="fas fa-circle live-indicator"></i> Live Now</div>
+                            <div class="class-title">{{ course.title }}</div>
+                            <div class="class-time">{{ time_display }}</div>
+                            <a href="{{ live_session.meetingLink }}" class="join-class-btn" target="_blank">Join
+                                Class</a>
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="no-live-class">
+                        <p>No live class ongoing.</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="main-content">
+                <div class="stream-header"
+                    style="display: flex; justify-content: space-between; align-items: center;padding-top: 20px;">
+                    <button class="btn btn-create-post" onclick="openPostModal()" style="margin-left: 30px;">
+                        <i class="fas fa-plus-circle" style="margin-right: 6px;"></i> Create Post
+                    </button>
+                </div>
+
+                <div id="stream-content" class="tab-content active">
+                    <div class="posts-container">
+                        <h3 class="section-title">Course Stream</h3>
+                        {% if stream %}
+                        {% for post in stream %}
+                        {% if post.type == "announcement" %}
+                        <!-- Announcement Card -->
+                        <div class="post-card">
+                            <div class="announcement-header">
+                                <div class="profile-pic">
+                                    <img src="{{ url_for('static', filename='uploads/profile_pictures/' + post.profile_pic) }}"
+                                        alt="Lecturer">
+                                </div>
+                                <div class="announcement-info">
+                                    <strong>{{ post.postedBy }}</strong><br>
+                                    <span class="date">{{ post.postedAt.strftime('%b %d') }}</span>
+                                </div>
+                            </div>
+                            <div class="announcement-body">
+                                <h4 class="announcement-title">{{ post.title }}</h4>
+                                <p style="font-size: 13px;">{{ post.content }}</p>
+                            </div>
+                            <div class="announcement-footer">
+                                <form class="comment-form" method="POST" action="/student/comment/{{ post._id }}">
+                                    <input type="text" name="content" placeholder="Add class comment…" required />
+                                    <button type="submit"><i class="fas fa-paper-plane"></i></button>
+                                </form>
+                                <div class="comment-list">
+                                    {% if post.comments %}
+                                    {% for comment in post.comments %}
+                                    <div class="comment-item" style="font-size: 12px;">
+                                        <strong>{{ comment.user }}</strong>: {{ comment.content }}
+                                    </div>
+                                    {% endfor %}
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+
+                        {% elif post.type == "material" %}
+                        <!-- Material Card -->
+                        <div class="post-card material-clickable" data-id="{{ post._id }}" data-title="{{ post.title }}"
+                            data-postedby="{{ post.postedBy }}" data-postedat="{{ post.postedAt.strftime('%b %d') }}"
+                            data-files='{{ post.files|tojson }}' data-previews='{{ post.preview_urls|tojson }}'
+                            data-comments='{{ post.comments|default([], true)|tojson }}'
+                            onclick="handleMaterialClick(this)">
+
+                            <div class="material-summary">
+                                <div class="material-icon"><i class="fas fa-book"></i></div>
+                                <div class="material-info">
+                                    <div>
+                                        <strong>{{ post.postedBy }}</strong> posted a new material:
+                                        <span class="material-title">{{ post.title }}</span>
+                                    </div>
+                                    <div class="material-date">
+                                        {{ post.postedAt.strftime('%b %d') }}
+                                        {% if post.editedAt %}
+                                        (Edited {{ post.editedAt.strftime('%b %d') }})
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% endfor %}
+                        {% else %}
+                        <div class="empty-state">
+                            <i class="fas fa-stream"></i>
+                            <h3>No posts yet</h3>
+                            <p>Check back later for course updates and announcements!</p>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Post modal-->
+<div id="modalOverlay" class="modal-overlay" style="display: none;"></div>
+<div id="postModal" class="modal" style="display: none;">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>Create New Post</h2>
+            <button class="close-btn" onclick="closePostModal()">&times;</button>
+        </div>
+        <form id="postForm" action="/lecturer/course-details/{{ class_code }}" method="POST"
+            enctype="multipart/form-data" class="post-form">
+            <div class="form-group">
+                <label for="type">Post Type</label>
+                <select name="type" id="type" required>
+                    <option value="announcement">Announcement</option>
+                    <option value="material">Material</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="title">Title</label>
+                <input type="text" name="title" id="title" placeholder="Post title" required>
+            </div>
+
+            <div class="form-group" id="content-group">
+                <label for="content">Content</label>
+                <textarea name="content" id="content" placeholder="Write your announcement..." rows="4"></textarea>
+            </div>
+
+            <div class="form-group" id="category-group" style="display: none;">
+                <label for="category">Material Category</label>
+                <select name="category" id="category">
+                    <option value="Extra">Extra</option>
+                    <option value="Lecture Notes">Lecture Notes</option>
+                    <option value="Tutorial">Tutorial</option>
+                    <option value="Practical">Practical</option>
+                </select>
+            </div>
+
+            <div class="form-group" id="file-upload-group" style="display: none;">
+                <label for="files">Upload Files</label>
+                <label for="files" class="upload-box">
+                    <i class="fas fa-cloud-upload-alt"></i>
+                    <p>Click to upload practice material</p>
+                </label>
+                <input type="file" name="files" id="files" accept=".pdf,.doc,.docx,.ppt,.pptx"
+                    onchange="showFileName(this)">
+                <div id="fileName" class="file-name" style="margin-top: 6px; font-size: 13px; color: #6b7280;">
+                    No file chosen
+                </div>
+            </div>
+
+            <div class="form-group form-submit">
+                <button type="submit" class="btn btn-primary">Post</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Material File Modal -->
+<div id="materialModalOverlay" class="modal-overlay" style="display:none;" onclick="closeMaterialModal()"></div>
+<div id="materialModal" class="file-modal" style="display:none;">
+    <div class="modal-content material-detail-modal">
+        <div class="modal-header">
+            <div>
+                <h2 id="materialModalTitle" class="material-title"></h2>
+                <span id="materialPostedInfo" class="material-meta"></span>
+            </div>
+            <button class="close-btn" onclick="closeMaterialModal()">&times;</button>
+        </div>
+        <div id="materialFilesContainer" class="material-files-grid"></div>
+        <hr class="material-section-divider">
+        <h4 class="material-comments-title">Class Comments</h4>
+        <div id="materialCommentList" class="comment-list"> </div>
+        <div class="class-comment-container">
+            <form id="materialCommentForm" method="POST" action="">
+                <input type="text" id="materialCommentInput" name="content" placeholder="Add class comment..."
+                    required />
+                <button type="submit" id="materialCommentSend"><i class="fas fa-paper-plane"></i></button>
+            </form>
+        </div>
+
+    </div>
+</div>
+
+
+<script>
+    function openPostModal() {
+        document.getElementById('postModal').style.display = 'block';
+        document.getElementById('modalOverlay').style.display = 'block';
+    }
+
+    function closePostModal() {
+        document.getElementById('postModal').style.display = 'none';
+        document.getElementById('modalOverlay').style.display = 'none';
+        document.getElementById('postForm').reset();
+    }
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') closePostModal();
+    });
+
+
+    document.getElementById("postForm")?.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        if (!confirm("Are you sure you want to post this?")) return;
+
+        const formData = new FormData(this);
+        const res = await fetch(this.action, {
+            method: "POST",
+            body: formData
+        });
+
+        const result = await res.json();
+        if (result.success) {
+            alert("Posted successfully");
+            closePostModal();
+            window.location.reload();
+        } else {
+            alert(result.message || "Failed to post");
+        }
+    });
+
+    document.getElementById("type").addEventListener("change", function () {
+        const selected = this.value;
+        const categoryGroup = document.getElementById("category-group");
+        const filesGroup = document.querySelector('label[for="files"]').parentElement;
+        const contentGroup = document.getElementById("content-group");
+
+        if (selected === "material") {
+            categoryGroup.style.display = "flex";
+            filesGroup.style.display = "flex";
+            contentGroup.style.display = "none";
+        }
+        else if (selected === "announcement") {
+            categoryGroup.style.display = "none";
+            filesGroup.style.display = "none";
+            contentGroup.style.display = "flex";
+        }
+        else {
+            categoryGroup.style.display = "none";
+            filesGroup.style.display = "none";
+            contentGroup.style.display = "none";
+        }
+    });
+
+    function showFileName(input) {
+        const fileNameDisplay = document.getElementById("fileName");
+        if (input.files.length > 0) {
+            fileNameDisplay.textContent = input.files[0].name;
+        } else {
+            fileNameDisplay.textContent = "No file chosen";
+        }
+    }
+
+    function handleMaterialClick(el) {
+        const title = el.getAttribute("data-title");
+        const postedBy = el.getAttribute("data-postedby");
+        const postedAt = el.getAttribute("data-postedat");
+        const files = JSON.parse(el.getAttribute("data-files") || "[]");
+        const previews = JSON.parse(el.getAttribute("data-previews") || "[]");
+        const comments = JSON.parse(el.getAttribute("data-comments") || "[]");
+        const postId = el.getAttribute("data-id");
+
+        // === Set modal header ===
+        document.getElementById("materialModalTitle").textContent = title;
+        document.getElementById("materialPostedInfo").textContent = `${postedBy} • ${postedAt}`;
+
+        // === Populate files ===
+        const filesContainer = document.getElementById("materialFilesContainer");
+        filesContainer.innerHTML = "";
+        files.forEach((fileUrl, index) => {
+            const card = document.createElement("div");
+            card.className = "material-file-card";
+
+            const img = document.createElement("img");
+            img.className = "material-file-thumb";
+            img.src = previews[index] || "/static/img/file-icon.png";
+
+            const infoDiv = document.createElement("div");
+            infoDiv.className = "material-file-info";
+
+            const fileLink = document.createElement("a");
+            fileLink.href = fileUrl;
+            fileLink.target = "_blank";
+            fileLink.textContent = fileUrl.split("/").pop();
+
+            const fileType = document.createElement("div");
+            fileType.className = "material-file-type";
+            fileType.textContent = fileUrl.split(".").pop().toUpperCase();
+
+            infoDiv.appendChild(fileLink);
+            infoDiv.appendChild(fileType);
+            card.appendChild(img);
+            card.appendChild(infoDiv);
+
+            filesContainer.appendChild(card);
+        });
+
+        // === Render comments ===
+        renderMaterialComments(comments);
+
+        // === Update form action to use same backend route as announcements ===
+        const commentForm = document.getElementById("materialCommentForm");
+        if (commentForm) {
+            commentForm.setAttribute("action", `/student/comment/${postId}`);
+        }
+
+        // === Show modal ===
+        document.getElementById("materialModalOverlay").style.display = "block";
+        document.getElementById("materialModal").style.display = "block";
+    }
+
+    function closeMaterialModal() {
+        document.getElementById("materialModalOverlay").style.display = "none";
+        document.getElementById("materialModal").style.display = "none";
+    }
+
+    // === Render comments ===
+    function renderMaterialComments(comments) {
+        const list = document.getElementById("materialCommentList");
+        list.innerHTML = "";
+        comments.forEach(c => {
+            const item = document.createElement("div");
+            item.className = "comment-item";
+            item.innerHTML = `<strong>${c.user}</strong>: ${c.content}`;
+            list.appendChild(item);
+        });
+    }
+
+
+</script>
+
+{% endblock %}

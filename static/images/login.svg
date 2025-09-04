@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="500" height="400" viewBox="0 0 500 400">
+  <!-- Education Illustration for Login Page -->
+  
+  <!-- Color Definitions -->
+  <defs>
+    <linearGradient id="primaryGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#4361ee;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#3f37c9;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="accentGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#4cc9f0;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#7ee1ff;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  
+  <!-- Computer/Monitor -->
+  <rect x="150" y="100" width="200" height="150" rx="5" fill="#f8f9fa" stroke="#adb5bd" stroke-width="2" />
+  <rect x="160" y="110" width="180" height="120" rx="2" fill="url(#primaryGradient)" opacity="0.9" />
+  
+  <!-- Computer Stand -->
+  <path d="M230,250 L270,250 L280,280 L220,280 Z" fill="#343a40" />
+  <rect x="210" y="280" width="80" height="5" rx="2" fill="#343a40" />
+  
+  <!-- Screen Content - Virtual Classroom Elements -->
+  <rect x="180" y="130" width="60" height="40" rx="3" fill="white" opacity="0.7" />
+  <rect x="250" y="130" width="60" height="40" rx="3" fill="white" opacity="0.7" />
+  <rect x="180" y="180" width="130" height="10" rx="2" fill="white" opacity="0.7" />
+  <rect x="180" y="195" width="100" height="10" rx="2" fill="white" opacity="0.7" />
+  
+  <!-- Graduation Cap -->
+  <path d="M100,150 L140,130 L180,150 L140,170 Z" fill="url(#primaryGradient)" />
+  <path d="M140,170 L140,190 L160,180 L160,155 Z" fill="#343a40" />
+  <circle cx="140" cy="190" r="5" fill="#343a40" />
+  
+  <!-- Books -->
+  <rect x="320" y="200" width="50" height="10" rx="1" fill="#4361ee" />
+  <rect x="325" y="190" width="50" height="10" rx="1" fill="#3f37c9" />
+  <rect x="330" y="180" width="50" height="10" rx="1" fill="#4cc9f0" />
+  
+  <!-- Abstract Connection Lines -->
+  <path d="M120,220 C150,200 200,240 230,220" stroke="url(#accentGradient)" stroke-width="2" fill="none" stroke-dasharray="5,5" />
+  <path d="M270,220 C300,240 350,200 380,220" stroke="url(#accentGradient)" stroke-width="2" fill="none" stroke-dasharray="5,5" />
+  
+  <!-- Decorative Circles -->
+  <circle cx="100" cy="100" r="15" fill="url(#accentGradient)" opacity="0.7" />
+  <circle cx="400" cy="150" r="20" fill="url(#accentGradient)" opacity="0.7" />
+  <circle cx="120" cy="280" r="10" fill="url(#primaryGradient)" opacity="0.7" />
+  <circle cx="380" cy="280" r="10" fill="url(#primaryGradient)" opacity="0.7" />
+</svg>

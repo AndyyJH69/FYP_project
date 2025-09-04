@@ -1,0 +1,324 @@
+{% extends "base.html" %}
+{% block title %}My Profile - Lecturer{% endblock %}
+
+{% block content %}
+<!-- Top Header -->
+<header class="top-header">
+  <div class="search-container">
+    <i class="fas fa-search search-icon"></i>
+    <input type="text" class="search-input" placeholder="Search courses, materials...">
+  </div>
+
+  <div class="user-section">
+    <button class="notification-btn">
+      <i class="fas fa-bell"></i>
+    </button>
+
+    <div class="user-profile">
+      <div class="user-avatar">
+        {% if current_user.profile_pic %}
+        <img src="{{ url_for('static', filename='/uploads/profile_pictures/' + current_user.profile_pic) }}"
+          alt="Profile Picture">
+        {% else %}
+        {{ current_user.username[0].upper() if current_user and current_user.username else 'X' }}
+        {% endif %}
+      </div>
+      <div class="user-info">
+        <h4>{{ current_user.username if current_user else 'Dr. Johnson' }}</h4>
+        <p>Senior Lecturer</p>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="dashboard-wrapper">
+  <!-- Lecturer Sidebar Navigation -->
+  <aside class="sidebar">
+    <div class="logo-section">
+      <div class="logo-icon">
+        <i class="fas fa-chalkboard-teacher"></i>
+      </div>
+    </div>
+
+    <nav class="nav-menu">
+      <a href="/lecturer/dashboard" class="nav-link">
+        <i class="fas fa-home"></i>
+        Dashboard
+      </a>
+      <a href="/lecturer/course-management" class="nav-link">
+        <i class="fas fa-book"></i>
+        Course Management
+      </a>
+      <a href="/lecturer/student-management" class="nav-link">
+        <i class="fas fa-users"></i>
+        Student Management
+      </a>
+      <a href="/lecturer/session" class="nav-link">
+        <i class="fas fa-video"></i>
+        Live Sessions
+      </a>
+      <a href="/lecturer/quiz-management" class="nav-link">
+        <i class="fas fa-question-circle"></i>
+        Quiz Management
+      </a>
+      <a href="/lecturer/practice" class="nav-link">
+        <i class="fas fa-dumbbell"></i>
+        Question Bank
+      </a>
+      <a href="/lecturer/report" class="nav-link">
+        <i class="fas fa-chart-line"></i>
+        Reports
+      </a>
+      <a href="/lecturer/profile" class="nav-link active">
+        <i class="fas fa-user"></i>
+        Profile
+      </a>
+      <a href="#" class="nav-link" onclick="confirmLogout(event)">
+        <i class="fas fa-sign-out-alt"></i>
+        Logout
+      </a>
+    </nav>
+  </aside>
+
+  <!-- Main Content Area -->
+  <div class="main-area">
+    <!-- Profile Header Banner -->
+    <div class="profile-banner">
+      <div class="banner-content">
+        <h1 class="banner-title">My Profile</h1>
+        <p class="banner-subtitle">View and update your personal information</p>
+      </div>
+      <div class="banner-decorations">
+        <div class="dot green-dot"></div>
+        <div class="dot red-dot"></div>
+        <div class="dot blue-dot"></div>
+      </div>
+      <div class="banner-character">
+        <div class="character-icon">👤</div>
+      </div>
+    </div>
+
+    <!-- Content Grid -->
+    <div class="content-grid">
+      <!-- Left Column -->
+      <div class="left-column">
+        <!-- Personal Information Section -->
+        <div class="content-card">
+          <div class="card-header">
+            <h2 class="section-title">
+              <i class="fas fa-user"></i>
+              Personal Information
+            </h2>
+          </div>
+
+          <form method="POST" action="{{ url_for('lec_update_profile') }}" id="profileForm">
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label">Full Name</label>
+                <input type="text" name="name" class="form-input"
+                  value="{{ current_user.username if current_user and current_user.username else '' }}" required>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Lecturer ID</label>
+                <input type="text" class="form-input disabled"
+                  value="{{ current_user.lecturer_id if current_user and current_user.lecturer_id else '' }}" readonly>
+                <small class="form-help">Lecturer ID cannot be changed</small>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Email</label>
+                <input type="email" name="email" class="form-input"
+                  value="{{ current_user.email if current_user and current_user.email else '' }}" required>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Faculty</label>
+                <select id="programmeSelect" name="programme_id" class="form-input" required>
+                  <option value="">-- Select Faculty --</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">
+                <i class="fas fa-save"></i>
+                Update Profile
+              </button>
+              <button type="button" class="btn btn-secondary" onclick="document.getElementById('profileForm').reset()">
+                <i class="fas fa-undo"></i>
+                Reset
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Change Password Section -->
+        <div class="content-card">
+          <div class="card-header">
+            <h2 class="section-title">
+              <i class="fas fa-lock"></i>
+              Change Password
+            </h2>
+          </div>
+
+          <form method="POST" action="{{ url_for('lec_change_password') }}" id="passwordForm">
+            <div class="password-form-grid">
+              <div class="form-group">
+                <label class="form-label">Current Password</label>
+                <div class="password-group">
+                  <input type="password" id="current_password" name="current_password" class="form-input" required>
+                  <i class="fas fa-eye-slash password-toggle" id="toggleCurrentPassword"
+                    onclick="togglePasswordVisibility('current_password', 'toggleCurrentPassword')"></i>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">New Password</label>
+                <div class="password-group">
+                  <input type="password" id="new_password" name="new_password" class="form-input" required>
+                  <i class="fas fa-eye-slash password-toggle" id="toggleNewPassword"
+                    onclick="togglePasswordVisibility('new_password', 'toggleNewPassword')"></i>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Confirm New Password</label>
+                <div class="password-group">
+                  <input type="password" id="confirm_password" name="confirm_password" class="form-input" required>
+                  <i class="fas fa-eye-slash password-toggle" id="toggleConfirmPassword"
+                    onclick="togglePasswordVisibility('confirm_password', 'toggleConfirmPassword')"></i>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">
+                <i class="fas fa-key"></i>
+                Change Password
+              </button>
+              <button type="button" class="btn btn-secondary" onclick="document.getElementById('passwordForm').reset()">
+                <i class="fas fa-undo"></i>
+                Reset
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Right Column -->
+      <div class="right-column">
+        <!-- Profile Picture -->
+        <div class="content-card">
+          <div class="card-header">
+            <h2 class="section-title">
+              <i class="fas fa-camera"></i>
+              Profile Picture
+            </h2>
+          </div>
+
+          <div class="profile-picture-section">
+            <div class="profile-avatar" id="profileAvatar"
+              onclick="document.getElementById('profilePictureInput').click()">
+              {% if current_user.profile_pic %}
+              <img src="{{ url_for('static', filename='/uploads/profile_pictures/' + current_user.profile_pic) }}"
+                alt="Profile Picture">
+              {% else %}
+              {{ current_user.username[0].upper() if current_user and current_user.username else 'X' }}
+              {% endif %}
+
+            </div>
+
+            <div class="picture-actions">
+              <form id="profilePictureForm" enctype="multipart/form-data" onsubmit="return false;">
+                <input type="file" id="profilePictureInput" accept="image/*" style="display: none;"
+                  onchange="uploadProfilePicture()">
+                <button type="button" class="btn btn-secondary"
+                  onclick="document.getElementById('profilePictureInput').click()">
+                  <i class="fas fa-upload"></i>
+                  Change Picture
+                </button>
+              </form>
+              <p class="picture-help">Click to upload a new profile picture (Max 5MB)</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  document.addEventListener("DOMContentLoaded", async () => {
+    const select = document.getElementById("programmeSelect");
+    const currentProgramme = "{{ current_user.programme_id if current_user else '' }}";
+
+    try {
+      const res = await fetch("/api/programmes");
+      const programmes = await res.json();
+
+      programmes.forEach(p => {
+        const opt = document.createElement("option");
+        opt.value = p.programmeID;
+        opt.textContent = `${p.programmeName} (${p.faculty})`;
+        if (p.programmeID === currentProgramme) {
+          opt.selected = true;
+        }
+        select.appendChild(opt);
+      });
+    } catch (err) {
+      console.error("Error loading programmes", err);
+    }
+  });
+
+  function togglePasswordVisibility(inputId, toggleId) {
+    const passwordInput = document.getElementById(inputId);
+    const toggleIcon = document.getElementById(toggleId);
+
+    if (passwordInput.type === 'password') {
+      passwordInput.type = 'text';
+      toggleIcon.classList.remove('fa-eye-slash');
+      toggleIcon.classList.add('fa-eye');
+    } else {
+      passwordInput.type = 'password';
+      toggleIcon.classList.remove('fa-eye');
+      toggleIcon.classList.add('fa-eye-slash');
+    }
+  }
+
+  function uploadProfilePicture() {
+    const formData = new FormData();
+    const fileInput = document.getElementById('profilePictureInput');
+    const file = fileInput.files[0];
+
+    if (!file) {
+      alert("Please select a file.");
+      return;
+    }
+
+    formData.append("profile_picture", file);
+
+    // Make AJAX request to upload the image
+    fetch("/lecturer/upload-profile-picture", {
+      method: "POST",
+      body: formData
+    })
+      .then(response => response.json())
+      .then(data => {
+        if (data.success) {
+          // Update the avatar with the new image
+          const profileAvatar = document.getElementById('profileAvatar');
+          const imageUrl = `/static/uploads/profile_pictures/${data.file_path}`;
+          profileAvatar.innerHTML = `<img src="${imageUrl}"`;
+        } else {
+          alert(data.message);
+        }
+      })
+      .catch(error => {
+        console.error('Error uploading file:', error);
+        alert("An error occurred while uploading the profile picture.");
+      });
+  }
+</script>
+
+{% endblock %}

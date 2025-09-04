@@ -1,0 +1,874 @@
+{% extends "base.html" %}
+{% block title %}Join Session - {{ session.title }}{% endblock %}
+
+{% block content %}
+<style>
+    /* Monitoring Modal Styles */
+    .monitoring-modal {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.8);
+        z-index: 10001;
+        backdrop-filter: blur(5px);
+    }
+
+    .monitoring-modal.show {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        animation: fadeIn 0.3s ease;
+    }
+
+    .monitoring-modal-content {
+        background: var(--bg-card, #ffffff);
+        border-radius: 16px;
+        padding: 0;
+        max-width: 500px;
+        width: 90%;
+        max-height: 80vh;
+        overflow-y: auto;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        animation: slideUp 0.3s ease;
+    }
+
+    .monitoring-header {
+        background: linear-gradient(135deg, #ff6b6b, #ee5a24);
+        color: white;
+        padding: 24px;
+        border-radius: 16px 16px 0 0;
+        text-align: center;
+    }
+
+    .monitoring-icon {
+        font-size: 40px;
+        margin-bottom: 12px;
+        opacity: 0.9;
+    }
+
+    .monitoring-header h3 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 600;
+    }
+
+    .monitoring-notice {
+        padding: 24px;
+    }
+
+    .notice-section {
+        margin-bottom: 20px;
+        padding: 16px;
+        background: #fff3cd;
+        border-radius: 8px;
+        border-left: 4px solid #ffc107;
+    }
+
+    .notice-section h4 {
+        margin: 0 0 8px 0;
+        color: #856404;
+        font-size: 16px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .notice-section p {
+        margin: 0;
+        color: #856404;
+        font-size: 14px;
+    }
+
+    .monitoring-details {
+        margin-bottom: 24px;
+    }
+
+    .detail-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 0;
+        border-bottom: 1px solid #eee;
+        font-size: 14px;
+        color: var(--text-primary, #333);
+    }
+
+    .detail-item:last-child {
+        border-bottom: none;
+    }
+
+    .detail-item i {
+        color: #ff6b6b;
+        width: 20px;
+        text-align: center;
+    }
+
+    .consent-section {
+        background: #f8f9fa;
+        padding: 20px;
+        border-radius: 8px;
+        border: 2px solid #dee2e6;
+    }
+
+    .consent-text {
+        margin: 0 0 16px 0;
+        font-size: 14px;
+        color: var(--text-primary, #333);
+    }
+
+    .consent-input-container {
+        position: relative;
+        margin-bottom: 12px;
+    }
+
+    .consent-input {
+        width: 100%;
+        padding: 12px 50px 12px 16px;
+        border: 2px solid #dee2e6;
+        border-radius: 8px;
+        font-size: 16px;
+        font-weight: 500;
+        text-align: center;
+        letter-spacing: 2px;
+        transition: all 0.3s ease;
+        box-sizing: border-box;
+    }
+
+    .consent-input:focus {
+        outline: none;
+        border-color: #ff6b6b;
+        box-shadow: 0 0 0 3px rgba(255, 107, 107, 0.1);
+    }
+
+    .consent-input.valid {
+        border-color: #28a745;
+        background: #f8fff9;
+    }
+
+    .consent-input.invalid {
+        border-color: #dc3545;
+        background: #fff8f8;
+    }
+
+    .input-status {
+        position: absolute;
+        right: 12px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 24px;
+        height: 24px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        font-size: 12px;
+        transition: all 0.3s ease;
+    }
+
+    .input-status.valid {
+        background: #28a745;
+        color: white;
+    }
+
+    .input-status.invalid {
+        background: #dc3545;
+        color: white;
+    }
+
+    .consent-note {
+        margin: 0;
+        font-size: 12px;
+        color: #6c757d;
+        font-style: italic;
+    }
+
+    .monitoring-actions {
+        padding: 20px 24px;
+        border-top: 1px solid #eee;
+        display: flex;
+        gap: 12px;
+        justify-content: flex-end;
+    }
+
+    .cancel-btn,
+    .confirm-btn {
+        padding: 12px 24px;
+        border: none;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        transition: all 0.3s ease;
+    }
+
+    .cancel-btn {
+        background: #6c757d;
+        color: white;
+    }
+
+    .cancel-btn:hover {
+        background: #5a6268;
+        transform: translateY(-1px);
+    }
+
+    .confirm-btn {
+        background: #28a745;
+        color: white;
+    }
+
+    .confirm-btn:hover:not(.disabled) {
+        background: #218838;
+        transform: translateY(-1px);
+    }
+
+    .confirm-btn.disabled {
+        background: #dee2e6;
+        color: #6c757d;
+        cursor: not-allowed;
+    }
+
+    @keyframes fadeIn {
+        from {
+            opacity: 0;
+        }
+
+        to {
+            opacity: 1;
+        }
+    }
+
+    @keyframes slideUp {
+        from {
+            opacity: 0;
+            transform: translateY(30px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 768px) {
+        .monitoring-modal-content {
+            width: 95%;
+            max-height: 90vh;
+        }
+
+        .monitoring-actions {
+            flex-direction: column;
+        }
+
+        .cancel-btn,
+        .confirm-btn {
+            width: 100%;
+            justify-content: center;
+        }
+    }
+</style>
+<div class="lobby-container">
+    <!-- Left Panel - Video Preview -->
+    <div class="video-panel">
+        <button class="back-btn" onclick="goBack()">
+            <i class="fas fa-arrow-left"></i>
+            Back
+        </button>
+
+        <div class="session-info">
+            <h1 class="session-title">{{ session.title }}</h1>
+            <div class="session-meta">
+                {% if session.is_live %}
+                <div class="live-indicator">
+                    <div class="live-dot"></div>
+                    LIVE
+                </div>
+                {% endif %}
+                <span><i class="fas fa-user-tie"></i> {{ session.instructor }}</span>
+                <span><i class="fas fa-users"></i> {{ session.participant_count }} participants</span>
+            </div>
+        </div>
+
+        <div class="video-preview">
+            <video id="videoElement" class="video-element" autoplay muted style="display: none;"></video>
+            <div id="videoPlaceholder" class="video-placeholder">
+                <i class="fas fa-user-circle"></i>
+                <p>Camera is off</p>
+            </div>
+        </div>
+
+        <div class="preview-controls">
+            <button class="preview-btn muted" id="micPreviewBtn" onclick="toggleMicPreview()"
+                title="Microphone is muted">
+                <i class="fas fa-microphone-slash"></i>
+            </button>
+            <button class="preview-btn" id="cameraPreviewBtn" onclick="toggleCameraPreview()" title="Turn on camera">
+                <i class="fas fa-video-slash"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Right Panel - Join Controls -->
+    <div class="join-panel">
+        <div class="join-header">
+            <h2 class="join-title">Ready to join?</h2>
+            <p class="join-subtitle">Check your camera and microphone settings before joining the session</p>
+        </div>
+
+        <div class="permission-section">
+            <div class="permission-item" id="cameraPermission">
+                <div class="permission-info">
+                    <div class="permission-icon">
+                        <i class="fas fa-video"></i>
+                    </div>
+                    <div class="permission-details">
+                        <h4>Camera</h4>
+                        <p>Share your video with others</p>
+                    </div>
+                </div>
+                <div class="permission-status pending">
+                    <i class="fas fa-clock"></i>
+                    Pending
+                </div>
+            </div>
+
+            <div class="permission-item" id="microphonePermission">
+                <div class="permission-info">
+                    <div class="permission-icon">
+                        <i class="fas fa-microphone"></i>
+                    </div>
+                    <div class="permission-details">
+                        <h4>Microphone</h4>
+                        <p>Share your audio with others</p>
+                    </div>
+                </div>
+                <div class="permission-status pending">
+                    <i class="fas fa-clock"></i>
+                    Pending
+                </div>
+            </div>
+        </div>
+
+        <div class="name-input-section">
+            <label class="input-label" for="displayName">Your name</label>
+            <input type="text" id="displayName" class="name-input" placeholder="Enter your name"
+                value="{{ current_user.username if current_user and current_user.username else 'Student' }}" readonly>
+        </div>
+
+        <div class="join-actions">
+            <button class="join-btn" id="joinSessionBtn" onclick="requestPermissions()">
+                <i class="fas fa-video"></i>
+                Ask to join
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Permission Request Modal -->
+<div class="permission-modal" id="permissionModal">
+    <div class="permission-modal-content">
+        <h3>Allow camera and microphone access?</h3>
+        <p>This session requires access to your camera and microphone to participate. You can control these settings at
+            any time.</p>
+        <button class="permission-modal-btn" onclick="requestMediaPermissions()">
+            Allow access
+        </button>
+    </div>
+</div>
+<!-- Monitoring Acknowledgment Modal -->
+<div class="monitoring-modal" id="monitoringModal">
+    <div class="monitoring-modal-content">
+        <div class="monitoring-header">
+            <div class="monitoring-icon">
+                <i class="fas fa-eye"></i>
+            </div>
+            <h3>Session Monitoring Notice</h3>
+        </div>
+
+        <div class="monitoring-notice">
+            <div class="notice-section">
+                <h4><i class="fas fa-exclamation-triangle"></i> Important Notice</h4>
+                <p>By joining this session, you acknowledge and consent that:</p>
+            </div>
+
+            <div class="monitoring-details">
+                <div class="detail-item">
+                    <i class="fas fa-video"></i>
+                    <span>Your video and audio will be monitored throughout the session</span>
+                </div>
+                <div class="detail-item">
+                    <i class="fas fa-desktop"></i>
+                    <span>Your screen activity may be recorded for educational purposes</span>
+                </div>
+                <div class="detail-item">
+                    <i class="fas fa-chart-line"></i>
+                    <span>Session data will be used for performance evaluation and improvement</span>
+                </div>
+                <div class="detail-item">
+                    <i class="fas fa-shield-alt"></i>
+                    <span>All monitoring is conducted in accordance with privacy policies</span>
+                </div>
+            </div>
+
+            <div class="consent-section">
+                <p class="consent-text">
+                    <strong>To proceed, please type "ok" in the box below to confirm your understanding and
+                        consent:</strong>
+                </p>
+                <div class="consent-input-container">
+                    <input type="text" id="consentInput" class="consent-input" placeholder="Type 'ok' here"
+                        maxlength="4">
+                    <div class="input-status" id="inputStatus">
+                        <i class="fas fa-times"></i>
+                    </div>
+                </div>
+                <p class="consent-note">This confirmation is required to join the monitored session.</p>
+            </div>
+        </div>
+
+        <div class="monitoring-actions">
+            <button class="cancel-btn" onclick="closeMonitoringModal()">
+                <i class="fas fa-times"></i>
+                Cancel
+            </button>
+            <button class="confirm-btn disabled" id="confirmMonitoringBtn" onclick="confirmMonitoring()" disabled>
+                <i class="fas fa-check"></i>
+                Join Session
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let mediaStream = null;
+    let cameraEnabled = false;
+    let microphoneEnabled = false;
+    let permissionsGranted = false;
+    let monitoringConsented = false;
+    const sessionId = "{{ session.sessionID }}";
+
+    // Check initial permissions
+    async function checkPermissions() {
+        try {
+            const camStatus = await navigator.permissions.query({ name: 'camera' });
+            const micStatus = await navigator.permissions.query({ name: 'microphone' });
+
+            const bothGranted = camStatus.state === 'granted' && micStatus.state === 'granted';
+
+            if (bothGranted) {
+                updatePermissionStatus('both', 'granted');
+                permissionsGranted = true;
+
+                const joinBtn = document.getElementById('joinSessionBtn');
+                joinBtn.innerHTML = '<i class="fas fa-sign-in-alt"></i>Join now';
+                joinBtn.disabled = false;
+                joinBtn.onclick = showMonitoringModal;
+
+                await startMediaStream();
+
+                // Update camera button and placeholder
+                cameraEnabled = true;
+                const camBtn = document.getElementById('cameraPreviewBtn');
+                camBtn.classList.add('active');
+                camBtn.title = 'Turn off camera';
+                camBtn.querySelector('i').className = 'fas fa-video';
+
+                document.getElementById('videoElement').style.display = 'block';
+                document.getElementById('videoPlaceholder').style.display = 'none';
+
+                // Update mic button state
+                microphoneEnabled = true;
+                const micBtn = document.getElementById('micPreviewBtn');
+                micBtn.classList.remove('muted');
+                micBtn.classList.add('active');
+                micBtn.title = 'Mute microphone';
+                micBtn.querySelector('i').className = 'fas fa-microphone';
+            } else {
+                updatePermissionStatus('camera', camStatus.state);
+                updatePermissionStatus('microphone', micStatus.state);
+            }
+
+            // Listen for changes after page load
+            camStatus.onchange = () => updatePermissionStatus('camera', camStatus.state);
+            micStatus.onchange = () => updatePermissionStatus('microphone', micStatus.state);
+        } catch (error) {
+            console.log('Permissions API not supported, fallback to modal');
+        }
+    }
+
+    // Request permissions
+    async function requestPermissions() {
+        if (permissionsGranted) {
+            showMonitoringModal(); // Show monitoring consent before joining
+            return;
+        }
+
+        const modal = document.getElementById('permissionModal');
+        modal.classList.add('show');
+    }
+
+    async function requestMediaPermissions() {
+        const modal = document.getElementById('permissionModal');
+        modal.classList.remove('show');
+
+        const joinBtn = document.getElementById('joinSessionBtn');
+        joinBtn.innerHTML = '<div class="loading"><div class="spinner"></div>Requesting permissions...</div>';
+        joinBtn.disabled = true;
+
+        try {
+            mediaStream = await navigator.mediaDevices.getUserMedia({
+                video: true,
+                audio: true
+            });
+
+            updatePermissionStatus('camera', 'granted');
+            updatePermissionStatus('microphone', 'granted');
+            permissionsGranted = true;
+
+            // Setup video stream
+            const videoElement = document.getElementById('videoElement');
+            videoElement.srcObject = mediaStream;
+
+            // Update UI
+            setTimeout(() => {
+                joinBtn.innerHTML = '<i class="fas fa-sign-in-alt"></i>Join now';
+                joinBtn.disabled = false;
+                joinBtn.onclick = showMonitoringModal; // Show monitoring consent
+            }, 1000);
+
+            showNotification('Permissions granted successfully!', 'success');
+
+        } catch (error) {
+            console.error('Permission denied:', error);
+            updatePermissionStatus('camera', 'denied');
+            updatePermissionStatus('microphone', 'denied');
+
+            showNotification('Please allow camera and microphone access in your browser settings and refresh the page.', 'error');
+
+            // Reset join button
+            const joinBtn = document.getElementById('joinSessionBtn');
+            joinBtn.innerHTML = '<i class="fas fa-video"></i> Ask to join';
+            joinBtn.disabled = false;
+            joinBtn.onclick = requestPermissions;
+        }
+    }
+
+    // Monitoring consent functions
+    function showMonitoringModal() {
+        const modal = document.getElementById('monitoringModal');
+        modal.classList.add('show');
+
+        // Reset input state
+        const input = document.getElementById('consentInput');
+        const status = document.getElementById('inputStatus');
+        const confirmBtn = document.getElementById('confirmMonitoringBtn');
+
+        input.value = '';
+        input.className = 'consent-input';
+        status.className = 'input-status';
+        status.innerHTML = '<i class="fas fa-times"></i>';
+        confirmBtn.classList.add('disabled');
+        confirmBtn.disabled = true;
+
+        // Focus on input
+        setTimeout(() => input.focus(), 300);
+    }
+
+    function closeMonitoringModal() {
+        const modal = document.getElementById('monitoringModal');
+        modal.classList.remove('show');
+    }
+
+    function validateConsentInput() {
+        const input = document.getElementById('consentInput');
+        const status = document.getElementById('inputStatus');
+        const confirmBtn = document.getElementById('confirmMonitoringBtn');
+        const value = input.value.trim();
+
+        if (value === 'ok') {
+            input.classList.remove('invalid');
+            input.classList.add('valid');
+            status.classList.remove('invalid');
+            status.classList.add('valid');
+            status.innerHTML = '<i class="fas fa-check"></i>';
+            confirmBtn.classList.remove('disabled');
+            confirmBtn.disabled = false;
+            monitoringConsented = true;
+        } else {
+            input.classList.remove('valid');
+            if (value.length > 0) {
+                input.classList.add('invalid');
+                status.classList.remove('valid');
+                status.classList.add('invalid');
+                status.innerHTML = '<i class="fas fa-times"></i>';
+            } else {
+                input.classList.remove('invalid');
+                status.classList.remove('valid', 'invalid');
+                status.innerHTML = '<i class="fas fa-times"></i>';
+            }
+            confirmBtn.classList.add('disabled');
+            confirmBtn.disabled = true;
+            monitoringConsented = false;
+        }
+    }
+
+    function confirmMonitoring() {
+        if (!monitoringConsented) {
+            showNotification('Please type "ok" to confirm your consent', 'warning');
+            return;
+        }
+
+        closeMonitoringModal();
+        showNotification('Monitoring consent confirmed. Joining session...', 'success');
+
+        // Proceed to join session
+        setTimeout(() => {
+            joinSession();
+        }, 1500);
+    }
+
+    function updatePermissionStatus(type, status) {
+        const statusMap = {
+            'granted': { icon: 'fas fa-check', text: 'Allowed', class: 'granted' },
+            'denied': { icon: 'fas fa-times', text: 'Denied', class: 'denied' },
+            'pending': { icon: 'fas fa-clock', text: 'Pending', class: 'pending' }
+        };
+
+        const currentStatus = statusMap[status];
+
+        if (type === 'camera' || type === 'both') {
+            const cameraItem = document.getElementById('cameraPermission');
+            const cameraIcon = cameraItem.querySelector('.permission-icon');
+            const cameraStatus = cameraItem.querySelector('.permission-status');
+
+            cameraItem.className = `permission-item ${currentStatus.class}`;
+            cameraIcon.className = `permission-icon ${currentStatus.class}`;
+            cameraStatus.className = `permission-status ${currentStatus.class}`;
+            cameraStatus.innerHTML = `<i class="${currentStatus.icon}"></i>${currentStatus.text}`;
+        }
+
+        if (type === 'microphone' || type === 'both') {
+            const micItem = document.getElementById('microphonePermission');
+            const micIcon = micItem.querySelector('.permission-icon');
+            const micStatus = micItem.querySelector('.permission-status');
+
+            micItem.className = `permission-item ${currentStatus.class}`;
+            micIcon.className = `permission-icon ${currentStatus.class}`;
+            micStatus.className = `permission-status ${currentStatus.class}`;
+            micStatus.innerHTML = `<i class="${currentStatus.icon}"></i>${currentStatus.text}`;
+        }
+    }
+
+    // Media controls
+    function toggleCameraPreview() {
+        const btn = document.getElementById('cameraPreviewBtn');
+        const icon = btn.querySelector('i');
+        const videoElement = document.getElementById('videoElement');
+        const placeholder = document.getElementById('videoPlaceholder');
+
+        if (!permissionsGranted) {
+            showNotification('Please allow camera access first', 'warning');
+            return;
+        }
+
+        cameraEnabled = !cameraEnabled;
+
+        if (cameraEnabled) {
+            videoElement.style.display = 'block';
+            placeholder.style.display = 'none';
+
+            btn.classList.add('active');
+            icon.className = 'fas fa-video';
+            btn.title = 'Turn off camera';
+
+            if (mediaStream) {
+                const videoTrack = mediaStream.getVideoTracks()[0];
+                if (videoTrack) videoTrack.enabled = true;
+            }
+        } else {
+            videoElement.style.display = 'none';
+            placeholder.style.display = 'flex';
+
+            btn.classList.remove('active');
+            icon.className = 'fas fa-video-slash';
+            btn.title = 'Turn on camera';
+
+            if (mediaStream) {
+                const videoTrack = mediaStream.getVideoTracks()[0];
+                if (videoTrack) videoTrack.enabled = false;
+            }
+        }
+    }
+
+    function toggleMicPreview() {
+        const btn = document.getElementById('micPreviewBtn');
+        const icon = btn.querySelector('i');
+
+        if (!permissionsGranted) {
+            showNotification('Please allow microphone access first', 'warning');
+            return;
+        }
+
+        microphoneEnabled = !microphoneEnabled;
+
+        if (microphoneEnabled) {
+            btn.classList.remove('muted');
+            btn.classList.add('active');
+            icon.className = 'fas fa-microphone';
+            btn.title = 'Mute microphone';
+
+            if (mediaStream) {
+                const audioTrack = mediaStream.getAudioTracks()[0];
+                if (audioTrack) audioTrack.enabled = true;
+            }
+        } else {
+            btn.classList.remove('active');
+            btn.classList.add('muted');
+            icon.className = 'fas fa-microphone-slash';
+            btn.title = 'Unmute microphone';
+
+            if (mediaStream) {
+                const audioTrack = mediaStream.getAudioTracks()[0];
+                if (audioTrack) audioTrack.enabled = false;
+            }
+        }
+    }
+
+    // Join session
+    function joinSession() {
+        const displayName = document.getElementById('displayName').value.trim();
+        if (!displayName) {
+            showNotification('Please enter your name', 'warning');
+            return;
+        }
+
+        if (!monitoringConsented) {
+            showNotification('Please acknowledge monitoring consent first', 'warning');
+            showMonitoringModal();
+            return;
+        }
+
+        showNotification('Joining session...', 'info');
+
+        // Store preferences for the session
+        sessionStorage.setItem('userDisplayName', displayName);
+        sessionStorage.setItem('cameraEnabled', cameraEnabled);
+        sessionStorage.setItem('microphoneEnabled', microphoneEnabled);
+        sessionStorage.setItem('monitoringConsented', true);
+
+        setTimeout(() => {
+            window.location.href = `{{ url_for('student_session_room', session_id=session.sessionID) }}`;
+        }, 1500);
+    }
+
+    function goBack() {
+        if (mediaStream) {
+            mediaStream.getTracks().forEach(track => track.stop());
+        }
+        window.location.href = `{{ url_for('student_session') }}`;
+    }
+
+    async function startMediaStream() {
+        try {
+            mediaStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+
+            const videoElement = document.getElementById('videoElement');
+            const placeholder = document.getElementById('videoPlaceholder');
+            videoElement.srcObject = mediaStream;
+
+            // Automatically enable camera
+            cameraEnabled = true;
+            const videoTrack = mediaStream.getVideoTracks()[0];
+            if (videoTrack) videoTrack.enabled = true;
+            videoElement.style.display = 'block';
+            placeholder.style.display = 'none';
+
+            const camBtn = document.getElementById('cameraPreviewBtn');
+            camBtn.classList.add('active');
+            camBtn.title = 'Turn off camera';
+            camBtn.querySelector('i').className = 'fas fa-video';
+
+            // Automatically enable microphone
+            microphoneEnabled = true;
+            const audioTrack = mediaStream.getAudioTracks()[0];
+            if (audioTrack) audioTrack.enabled = true;
+
+            const micBtn = document.getElementById('micPreviewBtn');
+            micBtn.classList.remove('muted');
+            micBtn.classList.add('active');
+            micBtn.title = 'Mute microphone';
+            micBtn.querySelector('i').className = 'fas fa-microphone';
+
+        } catch (err) {
+            console.error('Error starting media stream:', err);
+        }
+    }
+
+    // Notification system
+    function showNotification(message, type = 'info') {
+        const notification = document.createElement('div');
+        notification.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: var(--bg-card);
+            color: var(--text-primary);
+            padding: 16px 24px;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
+            z-index: 10000;
+            font-size: 14px;
+            font-weight: 500;
+            border-left: 4px solid ${type === 'success' ? 'var(--success)' : type === 'error' ? 'var(--error)' : type === 'warning' ? 'var(--warning)' : 'var(--primary-mid)'};
+            animation: slideInRight 0.3s ease;
+            max-width: 300px;
+        `;
+
+        notification.textContent = message;
+        document.body.appendChild(notification);
+
+        setTimeout(() => {
+            notification.style.animation = 'slideOutRight 0.3s ease';
+            setTimeout(() => notification.remove(), 300);
+        }, 3000);
+    }
+
+    // Initialize
+    document.addEventListener('DOMContentLoaded', function () {
+        checkPermissions();
+
+        // Add input validation for consent
+        const consentInput = document.getElementById('consentInput');
+        consentInput.addEventListener('input', validateConsentInput);
+
+        // Allow Enter key to confirm if valid
+        consentInput.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter' && monitoringConsented) {
+                confirmMonitoring();
+            }
+        });
+
+        if (typeof io !== "undefined") {
+            const socket = io();
+            socket.emit("join-room", {
+                room: sessionId,
+                username: "{{ current_user.username }}",
+                role: "student"
+            });
+        }
+    });
+
+    // Cleanup on page unload
+    window.addEventListener('beforeunload', function () {
+        if (mediaStream) {
+            mediaStream.getTracks().forEach(track => track.stop());
+        }
+    });
+</script>
+{% endblock %}

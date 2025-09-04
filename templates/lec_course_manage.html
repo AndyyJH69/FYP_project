@@ -1,0 +1,1120 @@
+{% extends "base.html" %}
+{% block title %}Course Management - Lecturer{% endblock %}
+
+{% block content %}
+<!-- Top Header -->
+<header class="top-header">
+  <div class="search-container">
+    <i class="fas fa-search search-icon"></i>
+    <input type="text" class="search-input" placeholder="Search ..." id="courseSearch">
+  </div>
+
+  <div class="user-section">
+    <button class="notification-btn">
+      <i class="fas fa-bell"></i>
+    </button>
+
+    <div class="user-profile">
+      <div class="user-avatar">
+        {% if current_user.profile_pic %}
+        <img src="{{ url_for('static', filename='/uploads/profile_pictures/' + current_user.profile_pic) }}"
+          alt="Profile Picture">
+        {% else %}
+        {{ current_user.username[0].upper() if current_user and current_user.username else 'X' }}
+        {% endif %}
+      </div>
+      <div class="user-info">
+        <h4>{{ current_user.username if current_user else 'Dr. Johnson' }}</h4>
+        <p>Senior Lecturer</p>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="dashboard-wrapper">
+  <aside class="sidebar">
+    <div class="logo-section">
+      <div class="logo-icon">
+        <i class="fas fa-chalkboard-teacher"></i>
+      </div>
+    </div>
+
+    <nav class="nav-menu">
+      <a href="/lecturer/dashboard" class="nav-link">
+        <i class="fas fa-home"></i>
+        Dashboard
+      </a>
+      <a href="/lecturer/course-management" class="nav-link active">
+        <i class="fas fa-book"></i>
+        Course Management
+      </a>
+      <a href="/lecturer/student-management" class="nav-link">
+        <i class="fas fa-users"></i>
+        Student Management
+      </a>
+      <a href="/lecturer/session" class="nav-link">
+        <i class="fas fa-video"></i>
+        Live Sessions
+      </a>
+      <a href="/lecturer/quiz-management" class="nav-link">
+        <i class="fas fa-question-circle"></i>
+        Quiz Management
+      </a>
+      <a href="/lecturer/practice" class="nav-link">
+        <i class="fas fa-dumbbell"></i>
+        Question Bank
+      </a>
+      <a href="/lecturer/report" class="nav-link">
+        <i class="fas fa-chart-line"></i>
+        Reports
+      </a>
+      <a href="/lecturer/profile" class="nav-link">
+        <i class="fas fa-user"></i>
+        Profile
+      </a>
+      <a href="#" class="nav-link" onclick="confirmLogout(event)">
+        <i class="fas fa-sign-out-alt"></i>
+        Logout
+      </a>
+    </nav>
+  </aside>
+
+  <!-- Main Content Area -->
+  <div class="main-area">
+    <!-- Page Header -->
+    <div class="page-header">
+      <div class="header-content">
+        <h1 class="page-title">Course Management</h1>
+        <p class="page-subtitle">Create, manage, and organize your courses</p>
+      </div>
+      <div class="header-actions">
+        <button class="btn btn-secondary" onclick="showBulkActions()">
+          <i class="fas fa-layer-group"></i>
+          Bulk Actions
+        </button>
+        <button class="btn btn-primary" onclick="openCreateCourseModal()">
+          <i class="fas fa-plus"></i>
+          Create New Course
+        </button>
+      </div>
+    </div>
+
+    <!-- Course Filters -->
+    <div class="course-filters">
+      <div class="filter-tabs">
+        <button class="filter-tab active" data-filter="all"> All Courses ({{ all_courses_count }})</button>
+        <button class="filter-tab" data-filter="enrolled"> Enrolled ({{ enrolled_courses_count }})</button>
+      </div>
+
+      <div class="filter-controls">
+        <select class="filter-select" id="semesterFilter">
+          <option value="">All Semesters</option>
+          <option value="Semester 1 - {{ current_year }}">Semester 1 - {{ current_year }}</option>
+          <option value="Semester 2 - {{ current_year }}">Semester 2 - {{ current_year }}</option>
+          <option value="Semester 3 - {{ current_year }}">Semester 3 - {{ current_year }}</option>
+        </select>
+
+        <button class="btn btn-outline" onclick="toggleViewMode()">
+          <i class="fas fa-th-large view-icon"></i>
+          <span class="view-text">Grid View</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Course Grid/List -->
+    <div class="courses-container">
+      <div class="course-grid" id="courseGrid">
+        {% for item in courses_with_classes %}
+        {% set course = item.course %}
+        {% set class_info = item.classes[0] if item.classes else None %}
+        <div class="course-card fade-in" data-semester="{{ class_info.semester }}"
+          data-status="{{ 'enrolled' if item.has_scheduled_classes else '' }}">
+          <div class="course-header">
+            <div class="course-status {{ 'status-active' if item.has_scheduled_classes else '' }}">
+              {{ 'ENROLLED' if item.has_scheduled_classes else '' }}
+            </div>
+            <div class="course-actions-menu">
+              <button class="menu-btn" onclick="toggleCourseMenu(this)">
+                <i class="fas fa-ellipsis-v"></i>
+              </button>
+              <div class="course-menu">
+                {% if item.has_scheduled_classes %}
+                <a href="#" onclick="editCourse('{{ course.courseID }}')">
+                  <i class="fas fa-edit"></i> Edit Course
+                </a>
+                <a href="#" onclick="manageMaterials('{{ class_info.classCode }}')">
+                  <i class="fas fa-folder"></i> Materials
+                </a>
+                <a href="#" onclick="viewStudents('{{ class_info.classCode }}')">
+                  <i class="fas fa-users"></i> Students
+                </a>
+                <a href="#" onclick="archiveScheduledClass('{{ class_info.classCode }}')" class="danger">
+                  <i class="fas fa-calendar-times"></i> Archieve Class
+                </a>
+                {% else %}
+                <a href="#" onclick="editCourse('{{ course.courseID }}')">
+                  <i class="fas fa-edit"></i> Edit Course
+                </a>
+                <a href="#" onclick="deleteCourse('{{ course.courseID }}')" class="danger">
+                  <i class="fas fa-trash"></i> Delete Course
+                </a>
+                <a href="#" onclick="openEnrollModal('{{ course.courseID }}')">
+                  <i class="fas fa-check-circle"></i> Enroll in Course
+                </a>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+
+          <div class="course-thumbnail">
+            <div class="course-icon">
+              <i class="fas fa-laptop-code"></i>
+            </div>
+          </div>
+
+          <div class="course-content">
+            <h3 class="course-title">{{ course.title or 'Untitled Course' }}</h3>
+            <p class="course-code">
+              {{ course.courseID }}{% if class_info and class_info.semester %} • {{ class_info.semester }}{% endif %}
+            </p>
+            <p class="course-description">{{ course.description }}</p>
+
+            <div class="course-stats">
+              <div class="stat-item">
+                <i class="fas fa-users"></i>
+                <span>{{ class_info.enrolledCount or 0 }} students</span>
+              </div>
+              <div class="stat-item">
+                <i class="fas fa-question-circle"></i>
+                <span>{{ class_info.quizCount or 0 }} Quizzes</span>
+              </div>
+              <div class="stat-item">
+                <i class="fas fa-folder"></i>
+                <span>{{ class_info.materialCount or 0 }} Materials</span>
+              </div>
+              <div class="stat-item">
+                <i class="fas fa-clock"></i>
+                <span>{{ class_info.schedule or 'N/A' }}</span>
+              </div>
+            </div>
+
+            {% if item.has_scheduled_classes %}
+            <div class="course-actions" style="justify-content: flex-end;">
+              <button class="btn btn-primary btn-sm" onclick="manageCourse('{{ class_info.classCode }}')"><i
+                  class="fas fa-cog"></i> Manage</button>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Create Course Modal -->
+<div id="createCourseModal" class="modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2>Create New Course</h2>
+      <button class="modal-close" onclick="closeCreateCourseModal()">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
+    <form id="createCourseForm" class="modal-form" method="POST" action="/lecturer/course-management"
+      enctype="multipart/form-data">
+      <!-- Hidden field to identify this as course creation -->
+      <input type="hidden" name="action" value="create_course">
+
+      <div class="form-step active" data-step="1">
+        <h3>Basic Information</h3>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="courseName">Course Name *</label>
+            <input type="text" id="courseName" name="courseName" required
+              placeholder="e.g., Introduction to Programming">
+          </div>
+          <div class="form-group">
+            <label for="courseCode">Course Code *</label>
+            <input type="text" id="courseCode" name="courseCode" required readonly>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="courseDescription">Course Description</label>
+          <textarea id="courseDescription" name="courseDescription" rows="4"
+            placeholder="Describe your course objectives, content, and learning outcomes..."></textarea>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="credits">Credits</label>
+            <input type="number" id="credits" name="credits" min="1" max="6" value="3">
+          </div>
+        </div>
+      </div>
+
+      <div class="form-step" data-step="2">
+        <h3>Schedule & Settings</h3>
+
+        <div class="form-group">
+          <label for="classCode">Class Code</label>
+          <input type="text" id="createClassCode" name="classCode" style="width: fit-content;" required readonly>
+        </div>
+
+        <div class="form-group">
+          <label>Class Schedule</label>
+          <div class="schedule-builder">
+            <div class="day-selector">
+              <label class="day-checkbox">
+                <input type="checkbox" name="days" value="Mon">
+                <span>Monday</span>
+              </label>
+              <label class="day-checkbox">
+                <input type="checkbox" name="days" value="Tue">
+                <span>Tuesday</span>
+              </label>
+              <label class="day-checkbox">
+                <input type="checkbox" name="days" value="Wed">
+                <span>Wednesday</span>
+              </label>
+              <label class="day-checkbox">
+                <input type="checkbox" name="days" value="Thu">
+                <span>Thursday</span>
+              </label>
+              <label class="day-checkbox">
+                <input type="checkbox" name="days" value="Fri">
+                <span>Friday</span>
+              </label>
+            </div>
+
+            <div class="time-selector">
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="startTime">Start Time</label>
+                  <input type="time" id="startTime" name="startTime">
+                </div>
+                <div class="form-group">
+                  <label for="endTime">End Time</label>
+                  <input type="time" id="endTime" name="endTime">
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="semester">Semester *</label>
+            <select id="semester" name="semester" required>
+              <option value="">Select Semester</option>
+              <option value="Semester 1 - {{ current_year }}">Semester 1 - {{ current_year }}</option>
+              <option value="Semester 2 - {{ current_year }}">Semester 2 - {{ current_year }}</option>
+              <option value="Semester 3 - {{ current_year }}">Semester 3 - {{ current_year }}</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="maxStudents">Max Students</label>
+            <input type="number" id="maxStudents" name="maxStudents" min="1" value="50">
+          </div>
+        </div>
+      </div>
+
+      <div class="form-step" data-step="3">
+        <h3>Course Materials</h3>
+
+        <div class="form-group">
+          <label>Course Materials (Optional)</label>
+          <div class="file-upload-area" id="materialsUpload">
+            <div class="upload-icon">
+              <i class="fas fa-folder"></i>
+            </div>
+            <p>Click to upload learning materials</p>
+            <span class="file-info">PDF, DOC, PPT, ZIP files accepted</span>
+            <input type="file" id="courseMaterials" name="courseMaterials" multiple
+              accept=".pdf,.doc,.docx,.ppt,.pptx,.zip" style="display: none;">
+          </div>
+          <div id="materialsList" class="materials-list"></div>
+        </div>
+
+        <div class="form-group">
+          <label for="welcomeMessage">Welcome Message (Optional)</label>
+          <textarea id="welcomeMessage" name="welcomeMessage" rows="4"
+            placeholder="Write a welcome message for your students..."></textarea>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <div class="step-indicators">
+          <div class="step-indicator active" data-step="1">1</div>
+          <div class="step-indicator" data-step="2">2</div>
+          <div class="step-indicator" data-step="3">3</div>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" id="prevBtn" onclick="previousStep()"
+            style="display: none;">Previous</button>
+          <button type="button" class="btn btn-primary" id="nextBtn" onclick="nextStep()">Next</button>
+          <button type="submit" class="btn btn-primary" id="submitBtn" style="display: none;">
+            <i class="fas fa-plus"></i> Create Course
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit Course Modal -->
+<div id="editCourseModal" class="modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2>Edit Course</h2>
+      <button class="modal-close" onclick="closeEditCourseModal()">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <form id="editCourseForm" method="POST" action="/lecturer/course-management?action=edit_course">
+      <input type="hidden" name="action" value="edit_course">
+      <input type="hidden" name="editCourseID" id="editCourseID">
+
+      <div class="form-group">
+        <label for="editCourseName">Course Name</label>
+        <input type="text" id="editCourseName" name="courseName" required>
+      </div>
+
+      <div class="form-group">
+        <label for="editCourseDescription">Course Description</label>
+        <textarea id="editCourseDescription" name="courseDescription" rows="4"></textarea>
+      </div>
+
+      <div class="form-group">
+        <label for="editCredits">Credits</label>
+        <input type="number" id="editCredits" name="credits" min="1" max="6" required>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeEditCourseModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Bulk Actions Modal -->
+<div id="bulkActionsModal" class="modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2>Bulk Actions</h2>
+      <button class="modal-close" onclick="closeBulkActionsModal()">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <form id="bulkActionsForm" method="POST" action="/lecturer/course-management">
+        <div class="bulk-actions-container">
+          <div class="selection-info">
+            <p>Select courses to perform bulk actions:</p>
+            <div class="select-all">
+              <label class="checkbox-label">
+                <input type="checkbox" id="selectAllCourses" onchange="toggleSelectAll()">
+                <span>Select All Courses</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="bulk-course-list">
+            {% for course in courses_with_classes %}
+            <div class="bulk-course-item">
+              <label class="checkbox-label">
+                <input type="checkbox" name="bulkCourses" value="{{ course.course.courseID }}">
+                <span>{{ course.course.courseID }} - {{ course.course.title }}</span>
+              </label>
+            </div>
+            {% endfor %}
+          </div>
+
+          <div class="bulk-actions">
+            <h3>Available Actions:</h3>
+            <div class="action-buttons">
+              <button type="button" class="btn btn-danger" onclick="bulkDelete()">
+                <i class="fas fa-trash"></i> Delete Selected Courses
+              </button>
+              <button type="button" class="btn btn-secondary" onclick="bulkNotify()">
+                <i class="fas fa-bell"></i> Send Notification
+              </button>
+            </div>
+          </div>
+
+          <input type="hidden" name="bulkAction" id="bulkActionInput" value="">
+
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+</form>
+
+<!-- Enroll Modal -->
+<div id="enrollModalOverlay" class="modal" style="display: none;"></div>
+<!-- Enroll in Course Modal -->
+<div id="enrollCourseModal" class="modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2>Enroll in Course</h2>
+      <button class="modal-close" onclick="closeEnrollModal()">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
+    <form id="enrollForm" class="modal-form" method="POST" action="/lecturer/course-management">
+      <input type="hidden" name="action" value="enroll_course">
+      <input type="hidden" name="courseID" id="enrollCourseID">
+      <div class="form-group">
+        <label for="classCode">Class Code</label>
+        <input type="text" id="enrollClassCode" name="classCode" style="width: fit-content;" required readonly>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="semester">Semester *</label>
+          <select id="semester" name="semester" required>
+            <option value="">Select Semester</option>
+            <option value="Semester 1 - {{ current_year }}">Semester 1 - {{ current_year }}</option>
+            <option value="Semester 2 - {{ current_year }}">Semester 2 - {{ current_year }}</option>
+            <option value="Semester 3 - {{ current_year }}">Semester 3 - {{ current_year }}</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="maxStudents">Max Students</label>
+          <input type="number" id="maxStudents" name="maxStudents" min="1" value="50" required>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Schedule Days *</label>
+        <div class="schedule-builder">
+          <div class="day-selector">
+            <label class="day-checkbox"><input type="checkbox" name="days" value="Mon"> Monday</label>
+            <label class="day-checkbox"><input type="checkbox" name="days" value="Tue"> Tuesday</label>
+            <label class="day-checkbox"><input type="checkbox" name="days" value="Wed"> Wednesday</label>
+            <label class="day-checkbox"><input type="checkbox" name="days" value="Thu"> Thursday</label>
+            <label class="day-checkbox"><input type="checkbox" name="days" value="Fri"> Friday</label>
+          </div>
+
+          <div class="form-row time-selector">
+            <div class="form-group">
+              <label for="startTime">Start Time *</label>
+              <input type="time" id="enrollStartTime" name="startTime">
+            </div>
+            <div class="form-group">
+              <label for="endTime">End Time *</label>
+              <input type="time" id="enrollEndTime" name="endTime">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="justify-content: flex-end;">
+        <button type="submit" class="btn btn-primary" id="enrollBtn">
+          <i class="fas fa-check"></i> Enroll
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+
+<script>
+  // Global variables
+  let currentStep = 1;
+  let isGridView = true;
+
+  document.addEventListener('DOMContentLoaded', function () {
+    // Initialize event listeners
+    initializeEventListeners();
+    initializeSearch();
+    initializeFileUploads();
+  });
+
+  function initializeEventListeners() {
+    // Close modals when clicking outside
+    document.addEventListener('click', function (e) {
+      if (e.target.classList.contains('modal')) {
+        closeAllModals();
+      }
+    });
+
+    // Course search functionality
+    document.getElementById('courseSearch').addEventListener('input', filterCourses);
+
+    document.getElementById('semesterFilter').addEventListener('change', function () {
+      filterCourses();
+    });
+
+    // Filter tabs
+    document.querySelectorAll('.filter-tab').forEach(tab => {
+      tab.addEventListener('click', function () {
+        setActiveFilter(this.dataset.filter);
+      });
+    });
+
+    // Filter selects
+    document.getElementById('semesterFilter').addEventListener('change', filterCourses);
+  }
+
+  function initializeSearch() {
+    const searchInput = document.getElementById('courseSearch');
+    searchInput.addEventListener('input', function (e) {
+      const searchTerm = e.target.value.toLowerCase();
+      const courses = document.querySelectorAll('.course-card');
+
+      courses.forEach(course => {
+        const title = course.querySelector('.course-title').textContent.toLowerCase();
+        const code = course.querySelector('.course-code').textContent.toLowerCase();
+        const description = course.querySelector('.course-description').textContent.toLowerCase();
+
+        if (title.includes(searchTerm) || code.includes(searchTerm) || description.includes(searchTerm)) {
+          course.style.display = 'block';
+        } else {
+          course.style.display = 'none';
+        }
+      });
+    });
+  }
+
+  function initializeFileUploads() {
+    // Materials upload
+    const materialsUpload = document.getElementById('materialsUpload');
+    const materialsInput = document.getElementById('courseMaterials');
+
+    materialsUpload.addEventListener('click', () => materialsInput.click());
+    materialsInput.addEventListener('change', handleMaterialsUpload);
+  }
+
+  function filterCourses() {
+    const searchTerm = document.getElementById('courseSearch').value.toLowerCase();
+    const semesterFilter = document.getElementById('semesterFilter').value;
+    const activeFilter = document.querySelector('.filter-tab.active').dataset.filter;
+    const isGridView = document.getElementById('courseGrid').classList.contains('list-view');
+    const courses = document.querySelectorAll('.course-card');
+
+    courses.forEach(course => {
+      const title = course.querySelector('.course-title').textContent.toLowerCase();
+      const code = course.querySelector('.course-code').textContent.toLowerCase();
+      const description = course.querySelector('.course-description').textContent.toLowerCase();
+      const status = course.dataset.status;
+      const semester = course.dataset.semester;
+
+      let visible = true;
+
+      // Text search
+      if (searchTerm && !(title.includes(searchTerm) || code.includes(searchTerm) || description.includes(searchTerm))) {
+        visible = false;
+      }
+
+      // Status filter
+      if (activeFilter !== 'all' && status !== activeFilter) {
+        visible = false;
+      }
+
+      // Apply semester filter
+      if (semesterFilter && !semester.includes(semesterFilter)) {
+        visible = false;
+      }
+
+      if (isGridView) {
+        // If in grid view, use flex to align items properly
+        course.style.display = visible ? 'flex' : 'none';
+      } else {
+        // If in list view, use block to stack the items
+        course.style.display = visible ? 'block' : 'none';
+      }
+
+    });
+  }
+
+  function setActiveFilter(filter) {
+    document.querySelectorAll('.filter-tab').forEach(tab => tab.classList.remove('active'));
+    document.querySelector(`[data-filter="${filter}"]`).classList.add('active');
+    filterCourses();
+  }
+
+  function toggleViewMode() {
+    const grid = document.getElementById('courseGrid');
+    const viewBtn = document.querySelector('.btn[onclick="toggleViewMode()"]');
+    const viewIcon = viewBtn.querySelector('.view-icon');
+    const viewText = viewBtn.querySelector('.view-text');
+
+    if (isGridView) {
+      grid.classList.add('list-view');
+      viewIcon.className = 'fas fa-th view-icon';
+      viewText.textContent = 'List View';
+      isGridView = false;
+    } else {
+      grid.classList.remove('list-view');
+      viewIcon.className = 'fas fa-th-large view-icon';
+      viewText.textContent = 'Grid View';
+      isGridView = true;
+    }
+  }
+
+  // Course Actions
+  function toggleCourseMenu(button) {
+    const menu = button.nextElementSibling;
+    const isOpen = menu.classList.contains('show');
+
+    // Close all menus
+    document.querySelectorAll('.course-menu').forEach(m => m.classList.remove('show'));
+
+    // Toggle current menu
+    if (!isOpen) {
+      menu.classList.add('show');
+    }
+  }
+
+  function editCourse(courseId) {
+    console.log('Editing course:', courseId);
+    openEditCourseModal(courseId);
+  }
+
+  function manageCourse(classCode) {
+    console.log('Managing classCode:', classCode);
+    window.location.href = `/lecturer/course-details/${classCode}`;
+  }
+
+  function manageMaterials(classCode) {
+    console.log('Managing materials for:', classCode);
+    window.location.href = `/lecturer/course-materials/${classCode}`;
+  }
+
+  function viewStudents(classCode) {
+    console.log('Viewing students for:', classCode);
+    window.location.href = `/lecturer/course-people/${classCode}`;
+  }
+
+  function archiveScheduledClass(classCode) {
+    Swal.fire({
+      title: 'Are you sure?',
+      text: "This will hide the scheduled class and all related data for it.",
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#d33',
+      cancelButtonColor: '#3085d6',
+      confirmButtonText: 'Yes, hide it!',
+      reverseButtons: true
+    }).then((result) => {
+      if (result.isConfirmed) {
+        const form = document.createElement("form");
+        form.method = "POST";
+        form.action = "/lecturer/course-management";
+
+        const classInput = document.createElement("input");
+        classInput.type = "hidden";
+        classInput.name = "classCode";
+        classInput.value = classCode;
+        form.appendChild(classInput);
+
+        const actionInput = document.createElement("input");
+        actionInput.type = "hidden";
+        actionInput.name = "action";
+        actionInput.value = "remove_scheduled_class";
+        form.appendChild(actionInput);
+
+        document.body.appendChild(form);
+        form.submit();
+      }
+    });
+  }
+
+  function deleteCourse(courseId) {
+    Swal.fire({
+      title: 'Are you sure?',
+      text: "This will permanently delete the course and all related data.",
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#d33',
+      cancelButtonColor: '#3085d6',
+      confirmButtonText: 'Yes, delete it!',
+      reverseButtons: true
+    }).then((result) => {
+      if (result.isConfirmed) {
+        const form = document.createElement("form");
+        form.method = "POST";
+        form.action = "/lecturer/course-management";
+
+        const courseInput = document.createElement("input");
+        courseInput.type = "hidden";
+        courseInput.name = "courseID";
+        courseInput.value = courseId;
+        form.appendChild(courseInput);
+
+        const actionInput = document.createElement("input");
+        actionInput.type = "hidden";
+        actionInput.name = "action";
+        actionInput.value = "delete_course";
+        form.appendChild(actionInput);
+
+        document.body.appendChild(form);
+        form.submit();
+      }
+    });
+  }
+
+  function publishCourse(courseId) {
+    if (confirm('Are you sure you want to publish this course?')) {
+      console.log('Publishing course:', courseId);
+      // Implement publish functionality
+      alert(`Course ${courseId} published successfully!`);
+    }
+  }
+
+  // Modal Functions
+  function openCreateCourseModal() {
+    document.getElementById('createCourseModal').classList.add('show');
+    currentStep = 1;
+    showStep(1);
+    generateCourseCode();
+    generateClassCode('createClassCode');
+  }
+
+  function closeCreateCourseModal() {
+    document.getElementById('createCourseModal').classList.remove('show');
+    resetForm();
+  }
+
+  function openEditCourseModal(courseId) {
+    fetch(`/api/get_course/${courseId}`)
+      .then(res => res.json())
+      .then(course => {
+        if (course) {
+          document.getElementById('editCourseID').value = course.courseID;
+          document.getElementById('editCourseName').value = course.title;
+          document.getElementById('editCourseDescription').value = course.description;
+          document.getElementById('editCredits').value = course.credits || 3;
+          document.getElementById('editCourseModal').classList.add('show');
+        }
+      });
+  }
+
+  function closeEditCourseModal() {
+    document.getElementById('editCourseModal').classList.remove('show');
+  }
+  function showBulkActions() {
+    document.getElementById('bulkActionsModal').classList.add('show');
+  }
+
+  function closeBulkActionsModal() {
+    document.getElementById('bulkActionsModal').classList.remove('show');
+  }
+
+  function closeAllModals() {
+    document.querySelectorAll('.modal').forEach(modal => {
+      modal.classList.remove('show');
+    });
+  }
+
+  // Multi-step Form Functions
+  function nextStep() {
+    if (validateCurrentStep()) {
+      currentStep++;
+      showStep(currentStep);
+    }
+  }
+
+  function previousStep() {
+    currentStep--;
+    showStep(currentStep);
+  }
+
+  function showStep(step) {
+    // Hide all steps
+    document.querySelectorAll('.form-step').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.step-indicator').forEach(i => i.classList.remove('active'));
+
+    // Show current step
+    document.querySelector(`[data-step="${step}"]`).classList.add('active');
+    document.querySelector(`.step-indicator[data-step="${step}"]`).classList.add('active');
+
+    // Update buttons
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const submitBtn = document.getElementById('submitBtn');
+
+    prevBtn.style.display = step > 1 ? 'block' : 'none';
+    nextBtn.style.display = step < 3 ? 'block' : 'none'; submitBtn.style.display = step === 3 ? 'block' : 'none';
+  } function
+    validateCurrentStep() {
+    const currentStepElement = document.querySelector(`.form-step[data-step="${currentStep}" ]`);
+    const requiredFields = currentStepElement.querySelectorAll('[required]'); for (let field of requiredFields) {
+      if
+        (!field.value.trim()) {
+        field.focus(); field.style.borderColor = '#dc2626'; setTimeout(() => {
+          field.style.borderColor = '#d1d5db';
+        }, 3000);
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  function resetForm() {
+    document.getElementById('createCourseForm').reset();
+    document.getElementById('materialsList').innerHTML = '';
+
+    const submitBtn = document.getElementById('submitBtn');
+    submitBtn.innerHTML = '<i class="fas fa-plus"></i> Create Course';
+    submitBtn.disabled = false;
+
+    currentStep = 1;
+    showStep(1);
+  }
+
+  function handleMaterialsUpload(event) {
+    const files = event.target.files;
+    const materialsList = document.getElementById('materialsList');
+
+    for (let file of files) {
+      const materialItem = document.createElement('div');
+      materialItem.className = 'material-item';
+      materialItem.innerHTML = `
+  <div class="material-info">
+    <i class="fas fa-file"></i>
+    <span>${file.name}</span>
+  </div>
+  <button type="button" class="btn btn-sm btn-danger" onclick="removeMaterial(this)">
+    <i class="fas fa-trash"></i>
+  </button>
+  `;
+      materialsList.appendChild(materialItem);
+    }
+  }
+
+  function removeMaterial(button) {
+    button.parentElement.remove();
+  }
+
+  // Form Submission
+  document.getElementById('createCourseForm').addEventListener('submit', function (e) {
+
+    if (!validateAllSteps()) {
+      e.preventDefault();
+      return false;
+    }
+
+    // Validate that at least one day is selected
+    const selectedDays = document.querySelectorAll('input[name="days"]:checked');
+    if (selectedDays.length === 0) {
+      alert('Please select at least one day for the class schedule.');
+      e.preventDefault();
+      return false;
+    }
+
+    // Validate time selection
+    const startTime = document.getElementById('startTime').value;
+    const endTime = document.getElementById('endTime').value;
+    if (!startTime || !endTime) {
+      alert('Please select both start and end times for the class.');
+      e.preventDefault();
+      return false;
+    }
+
+    const submitBtn = document.getElementById('submitBtn');
+    const originalText = submitBtn.innerHTML;
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Creating...';
+    submitBtn.disabled = true;
+    setTimeout(() => {
+    }, 100);
+
+    return true;
+
+  });
+
+  document.getElementById("editCourseForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    const formData = new FormData(this);
+
+    fetch("/lecturer/course-management?action=edit_course", {
+      method: "POST",
+      body: formData,
+    })
+      .then(res => {
+        if (res.redirected) {
+          window.location.href = res.url;
+        }
+      });
+  });
+
+  document.getElementById('enrollForm').addEventListener('submit', function (e) {
+    // Validate that at least one day is selected
+    const selectedDays = document.querySelectorAll('input[name="days"]:checked');
+    if (selectedDays.length === 0) {
+      alert('Please select at least one day for the class schedule.');
+      e.preventDefault();
+      return false;
+    }
+
+    // Validate time selection
+    const startTime = document.getElementById('enrollStartTime').value;
+    const endTime = document.getElementById('enrollEndTime').value;
+    if (!startTime || !endTime) {
+      alert('Please select both start and end times for the class.');
+      e.preventDefault();
+      return false;
+    }
+
+    const submitBtn = document.getElementById('enrollBtn');
+    const originalText = submitBtn.innerHTML;
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Creating...';
+    submitBtn.disabled = true;
+    setTimeout(() => {
+    }, 100);
+
+    return true;
+
+  });
+
+  function validateAllSteps() {
+    // Validate step 1
+    const courseName = document.getElementById('courseName').value.trim();
+    const courseCode = document.getElementById('courseCode').value.trim();
+
+    if (!courseName) {
+      alert('Course name is required.');
+      showStep(1);
+      document.getElementById('courseName').focus();
+      return false;
+    }
+
+    if (!courseCode) {
+      alert('Course code is required.');
+      showStep(1);
+      document.getElementById('courseCode').focus();
+      return false;
+    }
+
+    // Validate step 2
+    const semester = document.getElementById('semester').value;
+    if (!semester) {
+      alert('Semester selection is required.');
+      showStep(2);
+      document.getElementById('semester').focus();
+      return false;
+    }
+
+    return true;
+  }
+
+  // Bulk Actions
+  function toggleSelectAll() {
+    const selectAll = document.getElementById('selectAllCourses');
+    const courseCheckboxes = document.querySelectorAll('input[name="bulkCourses"]');
+
+    courseCheckboxes.forEach(checkbox => {
+      checkbox.checked = selectAll.checked;
+    });
+  }
+
+  function bulkNotify() {
+    const selectedCourses = getSelectedCourses();
+    if (selectedCourses.length === 0) {
+      alert('Please select at least one course.');
+      return;
+    }
+
+    const message = prompt('Enter notification message:');
+    if (message) {
+      document.getElementById('bulkActionInput').value = 'notify';
+
+      // Add the message as a hidden input
+      const messageInput = document.createElement('input');
+      messageInput.type = 'hidden';
+      messageInput.name = 'notificationMessage';
+      messageInput.value = message;
+      document.getElementById('bulkActionsForm').appendChild(messageInput);
+
+      document.getElementById('bulkActionsForm').submit();
+    }
+  }
+
+
+  function bulkDelete() {
+    const selectedCourses = getSelectedCourses();
+    if (selectedCourses.length === 0) {
+      alert('Please select at least one course.');
+      return;
+    }
+
+    if (confirm('Are you sure you want to delete the selected courses?')) {
+      document.getElementById('bulkActionInput').value = 'delete';
+      document.getElementById('bulkActionsForm').submit();
+    }
+  }
+
+  function getSelectedCourses() {
+    const selectedCheckboxes = document.querySelectorAll('input[name="bulkCourses"]:checked');
+    return Array.from(selectedCheckboxes).map(checkbox => checkbox.value);
+  }
+
+  // Close dropdown menus when clicking outside
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('.course-actions-menu')) {
+      document.querySelectorAll('.course-menu').forEach(menu => {
+        menu.classList.remove('show');
+      });
+    }
+  });
+
+  // Add loading states for actions
+  function showLoading(button) {
+    const originalText = button.innerHTML;
+    button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
+    button.disabled = true;
+
+    setTimeout(() => {
+      button.innerHTML = originalText;
+      button.disabled = false;
+    }, 2000);
+  }
+
+  function generateCourseCode() {
+    let courseCode = 'CID';
+    const randomDigits = Math.floor(1000 + Math.random() * 9000);
+    courseCode += randomDigits;
+
+    document.getElementById("courseCode").value = courseCode;
+  }
+
+  function generateClassCode(inputId) {
+    const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+    let classCode = '';
+    for (let i = 0; i < 7; i++) { classCode += characters.charAt(Math.floor(Math.random() * characters.length)); }
+    document.getElementById(inputId).value = classCode;
+  }
+
+  function openEnrollModal(courseID) {
+    document.getElementById('enrollCourseID').value = courseID;
+    generateClassCode('enrollClassCode');
+    document.getElementById('enrollCourseModal').classList.add('show');
+  }
+  function closeEnrollModal() {
+    document.getElementById('enrollCourseModal').classList.remove('show');
+  }
+
+  document.getElementById('courseForm').addEventListener('submit', function (event) {
+    const startTime = document.getElementById('startTime').value;
+    const endTime = document.getElementById('endTime').value;
+
+    if (endTime <= startTime) {
+      event.preventDefault(); // Prevent form submission
+      alert('End time must be later than start time!');
+    }
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,975 @@
+{% extends "base.html" %}
+{% block title %}Lecturer Dashboard{% endblock %}
+
+{% block content %}
+<style>
+  /* Add this CSS to your existing stylesheet */
+
+  /* Modal Overlay */
+  .modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    display: none;
+  }
+
+  /* Modal Content Container */
+  .modal-content {
+    background: white;
+    border-radius: 12px;
+    width: 90%;
+    max-width: 500px;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+    overflow: hidden;
+  }
+
+  /* Modal Header */
+  .modal-header {
+    padding: 20px 24px 16px 24px;
+    border-bottom: 1px solid #e5e7eb;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .modal-header h2 {
+    font-size: 18px;
+    font-weight: 600;
+    color: #1f2937;
+    margin: 0;
+  }
+
+  .modal-close {
+    background: none;
+    border: none;
+    font-size: 20px;
+    color: #6b7280;
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 6px;
+    transition: all 0.2s ease;
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .modal-close:hover {
+    background: #f3f4f6;
+    color: #ef4444;
+  }
+
+  /* Modal Form */
+  .modal-form {
+    padding: 24px;
+  }
+
+  /* Form Groups */
+  .form-group {
+    margin-bottom: 20px;
+  }
+
+  .form-group label {
+    display: block;
+    font-size: 14px;
+    font-weight: 500;
+    color: #374151;
+    margin-bottom: 6px;
+  }
+
+  /* Form Inputs */
+  .form-group select,
+  .form-group input[type="text"],
+  .form-group textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    font-size: 14px;
+    font-family: inherit;
+    transition: all 0.2s ease;
+    background-color: #ffffff;
+  }
+
+  .form-group select:focus,
+  .form-group input[type="text"]:focus,
+  .form-group textarea:focus {
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+  }
+
+  /* Textarea specific styling */
+  .form-group textarea {
+    resize: vertical;
+    min-height: 80px;
+    line-height: 1.5;
+  }
+
+  .form-group textarea::placeholder {
+    color: #9ca3af;
+  }
+
+  /* Required field indicator */
+  .form-group label::after {
+    content: " *";
+    color: #ef4444;
+    font-weight: normal;
+  }
+
+  /* Modal Footer */
+  .modal-footer {
+    padding: 16px 24px 24px 24px;
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+  }
+
+  /* Buttons */
+  .btn {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 100px;
+    justify-content: center;
+  }
+
+  .btn-secondary {
+    background-color: #f9fafb;
+    color: #374151;
+    border: 1px solid #d1d5db;
+  }
+
+  .btn-secondary:hover {
+    background-color: #f3f4f6;
+    border-color: #9ca3af;
+  }
+
+  .btn-primary {
+    background-color: #3b82f6;
+    color: white;
+  }
+
+  .btn-primary:hover {
+    background-color: #2563eb;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+  }
+
+  .btn-primary:active {
+    transform: translateY(0);
+  }
+
+  /* Icon styling in buttons */
+  .btn i {
+    font-size: 14px;
+  }
+
+  /* Responsive Design */
+  @media (max-width: 640px) {
+    .modal-content {
+      margin: 20px;
+      width: calc(100% - 40px);
+    }
+
+    .modal-header,
+    .modal-form,
+    .modal-footer {
+      padding: 16px 20px;
+    }
+
+    .modal-footer {
+      flex-direction: column;
+    }
+
+    .btn {
+      width: 100%;
+    }
+  }
+
+  /* Animation for modal appearance */
+  @keyframes modalFadeIn {
+    from {
+      opacity: 0;
+      transform: scale(0.9);
+    }
+
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  .modal-content {
+    animation: modalFadeIn 0.2s ease-out;
+  }
+
+  /* Custom select dropdown styling */
+  .form-group select {
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e");
+    background-position: right 8px center;
+    background-repeat: no-repeat;
+    background-size: 16px;
+    padding-right: 40px;
+    appearance: none;
+  }
+
+  /* Focus states for better accessibility */
+  .btn:focus-visible {
+    outline: 2px solid #3b82f6;
+    outline-offset: 2px;
+  }
+
+  /* Disabled state styling */
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .btn:disabled:hover {
+    transform: none;
+    box-shadow: none;
+  }
+
+  /* Error state for form fields */
+  .form-group.error input,
+  .form-group.error select,
+  .form-group.error textarea {
+    border-color: #ef4444;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.1);
+  }
+
+  .form-group .error-message {
+    color: #ef4444;
+    font-size: 12px;
+    margin-top: 4px;
+    display: none;
+  }
+
+  .form-group.error .error-message {
+    display: block;
+  }
+</style>
+<!-- Top Header -->
+<header class="top-header">
+  <div class="search-container">
+    <i class="fas fa-search search-icon"></i>
+    <input type="text" class="search-input" placeholder="Search courses, materials...">
+  </div>
+
+  <div class="user-section">
+    <button class="notification-btn">
+      <i class="fas fa-bell"></i>
+    </button>
+
+    <div class="user-profile">
+      <div class="user-avatar">
+        {% if current_user.profile_pic %}
+        <img src="{{ url_for('static', filename='/uploads/profile_pictures/' + current_user.profile_pic) }}"
+          alt="Profile Picture">
+        {% else %}
+        {{ current_user.username[0].upper() if current_user and current_user.username else 'X' }}
+        {% endif %}
+      </div>
+      <div class="user-info">
+        <h4>{{ current_user.username if current_user else 'Dr. Johnson' }}</h4>
+        <p>Senior Lecturer</p>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="dashboard-wrapper">
+  <!-- Lecturer Sidebar Navigation -->
+  <aside class="sidebar">
+    <div class="logo-section">
+      <div class="logo-icon">
+        <i class="fas fa-chalkboard-teacher"></i>
+      </div>
+    </div>
+
+    <nav class="nav-menu">
+      <a href="/lecturer/dashboard" class="nav-link active">
+        <i class="fas fa-home"></i>
+        Dashboard
+      </a>
+      <a href="/lecturer/course-management" class="nav-link">
+        <i class="fas fa-book"></i>
+        Course Management
+      </a>
+      <a href="/lecturer/student-management" class="nav-link">
+        <i class="fas fa-users"></i>
+        Student Management
+      </a>
+      <a href="/lecturer/session" class="nav-link">
+        <i class="fas fa-video"></i>
+        Live Sessions
+      </a>
+      <a href="/lecturer/quiz-management" class="nav-link">
+        <i class="fas fa-question-circle"></i>
+        Quiz Management
+      </a>
+      <a href="/lecturer/practice" class="nav-link">
+        <i class="fas fa-dumbbell"></i>
+        Question Bank
+      </a>
+      <a href="/lecturer/report" class="nav-link">
+        <i class="fas fa-chart-line"></i>
+        Reports
+      </a>
+      <a href="/lecturer/profile" class="nav-link">
+        <i class="fas fa-user"></i>
+        Profile
+      </a>
+      <a href="#" class="nav-link" onclick="confirmLogout(event)">
+        <i class="fas fa-sign-out-alt"></i>
+        Logout
+      </a>
+    </nav>
+  </aside>
+
+  <!-- Main Content Area -->
+  <div class="main-area">
+    <!-- Welcome Banner -->
+    <div class="welcome-banner">
+      <div class="banner-content">
+        <div class="banner-date" id="current-date">August 19, 2025</div>
+        <h1 class="banner-title">Welcome back, {{ current_user.username if current_user else 'Dr. Johnson' }}!</h1>
+        <p class="banner-subtitle">Manage your courses and track student progress</p>
+      </div>
+      <div class="banner-decorations">
+        <div class="dot green-dot"></div>
+        <div class="dot red-dot"></div>
+        <div class="dot blue-dot"></div>
+      </div>
+      <div class="banner-character">
+        <div class="character-icon">👩‍🏫</div>
+      </div>
+    </div>
+
+    <!-- Dashboard Content Grid -->
+    <div class="content-grid">
+      <!-- Left Column -->
+      <div class="left-column">
+        <!-- Quick Actions - Based on Functional Requirements -->
+        <section class="content-section">
+          <h2 class="section-title">Quick Actions</h2>
+          <div class="lecturer-actions">
+            <div class="action-card">
+              <a href="{{ url_for('lec_course_management') }}" class="action-link" style="text-decoration: none;">
+                <div class="action-icon">
+                  <i class="fas fa-plus"></i>
+                </div>
+                <div class="action-title">Create Course</div>
+                <div class="action-desc">Add new course</div>
+              </a>
+            </div>
+
+            <div class="action-card">
+              <a href="{{ url_for('lec_session') }}" class="action-link" style="text-decoration: none;">
+                <div class="action-icon">
+                  <i class="fas fa-video"></i>
+                </div>
+                <div class="action-title">Start Live Session</div>
+                <div class="action-desc">Begin class now</div>
+              </a>
+            </div>
+            <div class="action-card" onclick="openNotificationModal()">
+              <div class="action-icon">
+                <i class="fas fa-bell"></i>
+              </div>
+              <div class="action-title">Send Notification</div>
+              <div class="action-desc">Announce to students</div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Column -->
+      <div class="right-column">
+        <!-- Today's Schedule - Live Video Streaming Module -->
+        <section class="content-section">
+          <div class="section-header">
+            <h2 class="section-title">Today's Schedule</h2>
+            <a href="/lecturer/session" class="see-all-link">View All</a>
+          </div>
+          <div class="schedule-grid">
+            <div class="schedule-item">
+              <div class="schedule-time">10:00 AM - 12:00 PM</div>
+              <div class="schedule-title">OOP Live Session</div>
+              <div class="schedule-details">5 students enrolled</div>
+            </div>
+            <div class="schedule-item">
+              <div class="schedule-time">2:00 PM - 3:00 PM</div>
+              <div class="schedule-title">Database Management</div>
+              <div class="schedule-details">8 students enrolled</div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Send Notification Modal -->
+<div id="notificationModal" class="modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2>Send Notification</h2>
+      <button class="modal-close" onclick="closeNotificationModal()">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
+    <form id="notificationForm" class="modal-form" onsubmit="handleSendNotification(event)">
+      <div class="form-group">
+        <label for="notificationCourse">Select Course *</label>
+        <select id="notificationCourse" name="course_id" required>
+          <option value="">Choose a course</option>
+          <!-- Courses will be populated dynamically -->
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="notificationTitle">Title *</label>
+        <input type="text" id="notificationTitle" name="title" required placeholder="Enter notification title">
+      </div>
+
+      <div class="form-group">
+        <label for="notificationContent">Message *</label>
+        <textarea id="notificationContent" name="content" rows="4" required
+          placeholder="Enter your message..."></textarea>
+      </div>
+
+      <div class="modal-footer">
+        <div class="form-actions" style="margin-left: auto;">
+          <button type="button" class="btn btn-secondary" onclick="closeNotificationModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary">
+            <i class="fas fa-paper-plane"></i> Send Notification
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  let currentStep = 1;
+  const totalSteps = 3;
+
+  // Modal Functions
+  function openCreateCourseModal() {
+    const modal = document.getElementById('createCourseModal');
+    modal.style.display = 'flex';
+    modal.style.alignItems = 'center';
+    modal.style.justifyContent = 'center';
+    resetForm();
+  }
+
+  function closeCreateCourseModal() {
+    const modal = document.getElementById('createCourseModal');
+    modal.style.display = 'none';
+  }
+
+  function openStartSessionModal() {
+    const modal = document.getElementById('startSessionModal');
+    modal.style.display = 'flex';
+    modal.style.alignItems = 'center';
+    modal.style.justifyContent = 'center';
+  }
+
+  function closeStartSessionModal() {
+    const modal = document.getElementById('startSessionModal');
+    modal.style.display = 'none';
+  }
+
+  function openNotificationModal() {
+    const modal = document.getElementById('notificationModal');
+    modal.style.display = 'flex';
+    modal.style.alignItems = 'center';
+    modal.style.justifyContent = 'center';
+  }
+
+  function closeNotificationModal() {
+    const modal = document.getElementById('notificationModal');
+    modal.style.display = 'none';
+  }
+
+  // Form Step Navigation Functions
+  function nextStep() {
+    if (currentStep < totalSteps) {
+      // Hide current step
+      document.querySelector(`[data-step="${currentStep}"]`).classList.remove('active');
+      document.querySelector(`.step-indicator[data-step="${currentStep}"]`).classList.remove('active');
+
+      currentStep++;
+
+      // Show next step
+      document.querySelector(`[data-step="${currentStep}"]`).classList.add('active');
+      document.querySelector(`.step-indicator[data-step="${currentStep}"]`).classList.add('active');
+
+      updateStepButtons();
+
+      if (currentStep === totalSteps) {
+        populateCourseReview();
+      }
+    }
+  }
+
+  function previousStep() {
+    if (currentStep > 1) {
+      // Hide current step
+      document.querySelector(`[data-step="${currentStep}"]`).classList.remove('active');
+      document.querySelector(`.step-indicator[data-step="${currentStep}"]`).classList.remove('active');
+
+      currentStep--;
+
+      // Show previous step
+      document.querySelector(`[data-step="${currentStep}"]`).classList.add('active');
+      document.querySelector(`.step-indicator[data-step="${currentStep}"]`).classList.add('active');
+
+      updateStepButtons();
+    }
+  }
+
+  function updateStepButtons() {
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const submitBtn = document.getElementById('submitBtn');
+
+    if (currentStep === 1) {
+      prevBtn.style.display = 'none';
+      nextBtn.style.display = 'inline-flex';
+      submitBtn.style.display = 'none';
+    } else if (currentStep === totalSteps) {
+      prevBtn.style.display = 'inline-flex';
+      nextBtn.style.display = 'none';
+      submitBtn.style.display = 'inline-flex';
+    } else {
+      prevBtn.style.display = 'inline-flex';
+      nextBtn.style.display = 'inline-flex';
+      submitBtn.style.display = 'none';
+    }
+  }
+
+  function resetForm() {
+    currentStep = 1;
+
+    // Hide all steps except first
+    document.querySelectorAll('.form-step').forEach(step => step.classList.remove('active'));
+    const firstStep = document.querySelector('[data-step="1"]');
+    if (firstStep) firstStep.classList.add('active');
+
+    // Reset step indicators
+    document.querySelectorAll('.step-indicator').forEach(indicator => indicator.classList.remove('active'));
+    const firstIndicator = document.querySelector('.step-indicator[data-step="1"]');
+    if (firstIndicator) firstIndicator.classList.add('active');
+
+    updateStepButtons();
+
+    // Clear form fields
+    const form = document.getElementById('createCourseForm');
+    if (form) form.reset();
+    generateClassCode();
+  }
+
+  function populateCourseReview() {
+    const courseName = document.getElementById('courseName')?.value || '';
+    const courseCode = document.getElementById('courseCode')?.value || '';
+    const description = document.getElementById('courseDescription')?.value || '';
+    const credits = document.getElementById('credits')?.value || '';
+    const semester = document.getElementById('semester')?.value || '';
+    const maxStudents = document.getElementById('maxStudents')?.value || '';
+
+    const selectedDays = Array.from(document.querySelectorAll('input[name="days"]:checked'))
+      .map(input => input.value);
+    const startTime = document.getElementById('startTime')?.value || '';
+    const endTime = document.getElementById('endTime')?.value || '';
+
+    const reviewHtml = `
+        <h4>Course Information</h4>
+        <p><strong>Course Name:</strong> ${courseName || 'Not specified'}</p>
+        <p><strong>Course Code:</strong> ${courseCode || 'Not specified'}</p>
+        <p><strong>Description:</strong> ${description || 'Not specified'}</p>
+        <p><strong>Credits:</strong> ${credits}</p>
+        <p><strong>Semester:</strong> ${semester || 'Not specified'}</p>
+        <p><strong>Max Students:</strong> ${maxStudents}</p>
+        
+        <h4>Schedule</h4>
+        <p><strong>Days:</strong> ${selectedDays.length > 0 ? selectedDays.join(', ') : 'Not specified'}</p>
+        <p><strong>Time:</strong> ${startTime && endTime ? `${startTime} - ${endTime}` : 'Not specified'}</p>
+    `;
+
+    const reviewElement = document.getElementById('courseReview');
+    if (reviewElement) {
+      reviewElement.innerHTML = reviewHtml;
+    }
+  }
+
+  // Form Handlers
+  function handleStartSession(event) {
+    event.preventDefault();
+
+    const formData = new FormData(event.target);
+    const course = formData.get('courseID');
+    const classCode = formData.get('classCode');
+    const duration = formData.get('duration');
+
+    if (!course || !classCode || !duration) {
+      showToast('Please fill in all required fields');
+      return;
+    }
+
+    // Simulate starting session
+    showToast('Live session started successfully!');
+    closeStartSessionModal();
+
+    // In real implementation, redirect to session page
+    // window.location.href = '/lecturer/session/live';
+  }
+
+  function handleSendNotification(event) {
+    event.preventDefault();
+
+    const formData = new FormData(event.target);
+    const courseId = formData.get('course_id');
+    const title = formData.get('title');
+    const content = formData.get('content');
+
+    if (!courseId || !title || !content) {
+      showToast('Please fill in all required fields');
+      return;
+    }
+
+    // Simulate sending notification
+    showToast('Notification sent successfully!');
+    closeNotificationModal();
+
+    // Reset form
+    const form = document.getElementById('notificationForm');
+    if (form) form.reset();
+  }
+
+  function confirmLogout(event) {
+    event.preventDefault();
+
+    if (confirm('Are you sure you want to logout?')) {
+      // In real implementation, handle logout
+      showToast('Logging out...');
+      // window.location.href = '/logout';
+    }
+  }
+
+  // Utility Functions
+  function generateClassCode() {
+    const classCodeInput = document.getElementById('createClassCode');
+    if (classCodeInput) {
+      const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+      const numbers = '0123456789';
+
+      let code = '';
+      // Add 2 letters
+      for (let i = 0; i < 2; i++) {
+        code += letters.charAt(Math.floor(Math.random() * letters.length));
+      }
+      // Add 3 numbers
+      for (let i = 0; i < 3; i++) {
+        code += numbers.charAt(Math.floor(Math.random() * numbers.length));
+      }
+      // Add 1 letter
+      code += letters.charAt(Math.floor(Math.random() * letters.length));
+
+      classCodeInput.value = code;
+    }
+  }
+
+  function generateCourseCode() {
+    const courseName = document.getElementById('courseName')?.value || '';
+    const courseCodeInput = document.getElementById('courseCode');
+
+    if (courseName && courseCodeInput) {
+      // Generate code from course name
+      const words = courseName.split(' ');
+      let code = '';
+
+      words.forEach(word => {
+        if (word.length > 0) {
+          code += word.charAt(0).toUpperCase();
+        }
+      });
+
+      // Add random numbers
+      const randomNum = Math.floor(Math.random() * 999) + 100;
+      code += randomNum;
+
+      courseCodeInput.value = code;
+    }
+  }
+
+  // Toast Notification System
+  function showToast(message) {
+    const toast = document.getElementById('toast');
+    const toastMessage = document.getElementById('toastMessage');
+
+    if (toast && toastMessage) {
+      toastMessage.textContent = message;
+      toast.style.display = 'block';
+      toast.style.animation = 'slideIn 0.3s ease';
+
+      // Auto hide after 3 seconds
+      setTimeout(() => {
+        hideToast();
+      }, 3000);
+    }
+  }
+
+  function hideToast() {
+    const toast = document.getElementById('toast');
+    if (toast) {
+      toast.style.display = 'none';
+    }
+  }
+
+  // Additional CSS for modals (add this to your existing CSS)
+  const additionalCSS = `
+    .modal {
+        position: fixed;
+        z-index: 1000;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0, 0, 0, 0.5);
+        display: none;
+    }
+    
+    .form-step {
+        display: none;
+    }
+    
+    .form-step.active {
+        display: block;
+    }
+    
+    @keyframes slideIn {
+        from { transform: translateX(100%); opacity: 0; }
+        to { transform: translateX(0); opacity: 1; }
+    }
+`;
+
+  // Add CSS to head
+  const style = document.createElement('style');
+  style.textContent = additionalCSS;
+  document.head.appendChild(style);
+
+  // Initialize event listeners when DOM is loaded
+  document.addEventListener('DOMContentLoaded', function () {
+    // Course name input listener for auto-generating course code
+    const courseNameInput = document.getElementById('courseName');
+    if (courseNameInput) {
+      courseNameInput.addEventListener('input', generateCourseCode);
+    }
+
+    // Initialize class code
+    generateClassCode();
+
+    // Close modals when clicking outside
+    window.addEventListener('click', function (event) {
+      const modals = document.querySelectorAll('.modal');
+      modals.forEach(modal => {
+        if (event.target === modal) {
+          modal.style.display = 'none';
+        }
+      });
+    });
+
+    // Keyboard shortcuts - Close modals with Escape key
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') {
+        const modals = document.querySelectorAll('.modal');
+        modals.forEach(modal => {
+          if (modal.style.display === 'flex') {
+            modal.style.display = 'none';
+          }
+        });
+      }
+    });
+
+    // Handle create course form submission
+    const createCourseForm = document.getElementById('createCourseForm');
+    if (createCourseForm) {
+      createCourseForm.addEventListener('submit', function (event) {
+        event.preventDefault();
+
+        // Get form data
+        const formData = new FormData(this);
+
+        // Validate required fields
+        const courseName = formData.get('courseName');
+        const semester = formData.get('semester');
+
+        if (!courseName || !semester) {
+          showToast('Please fill in all required fields');
+          return;
+        }
+
+        // Simulate course creation
+        showToast('Course created successfully!');
+        closeCreateCourseModal();
+
+        // In real implementation, submit to server
+        // this.submit();
+      });
+    }
+  });
+
+  function openNotificationModal() {
+    const modal = document.getElementById('notificationModal');
+    modal.style.display = 'flex';
+    modal.style.alignItems = 'center';
+    modal.style.justifyContent = 'center';
+
+    // Fetch and populate courses when modal opens
+    fetchCourses();
+  }
+
+  // Function to fetch courses from backend
+  function fetchCourses() {
+    const courseSelect = document.getElementById('notificationCourse');
+    if (!courseSelect) return;
+
+    fetch('/lecturer/courses')
+      .then(response => response.json())
+      .then(data => {
+        // Clear existing options except the first one
+        courseSelect.innerHTML = '<option value="">Choose a course</option>';
+
+        // Add courses to select
+        if (data.courses && data.courses.length > 0) {
+          data.courses.forEach(course => {
+            const option = document.createElement('option');
+            option.value = course.id;
+            option.textContent = `${course.code} - ${course.name}`;
+            courseSelect.appendChild(option);
+          });
+        }
+      })
+      .catch(error => {
+        console.error('Error fetching courses:', error);
+        showToast('Failed to load courses', 'error');
+      });
+  }
+
+  // Updated handleSendNotification function
+  function handleSendNotification(event) {
+    event.preventDefault();
+
+    const formData = new FormData(event.target);
+    const courseId = formData.get('course_id');
+    const title = formData.get('title');
+    const content = formData.get('content');
+
+    // Basic validation
+    if (!courseId || !title || !content) {
+      showToast('Please fill in all required fields', 'error');
+      return;
+    }
+
+    // Disable submit button during request
+    const submitBtn = event.target.querySelector('button[type="submit"]');
+    const originalText = submitBtn.innerHTML;
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending...';
+
+    // Prepare notification data
+    const notificationData = {
+      title: title,
+      content: content,
+      course_id: courseId,
+      student_ids: [] // Empty array - backend will handle getting students
+    };
+
+    // Send notification to backend
+    fetch('/lecturer/create_notification', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(notificationData)
+    })
+      .then(response => {
+        if (!response.ok) {
+          throw new Error('Failed to send notification');
+        }
+        return response.json();
+      })
+      .then(data => {
+        // Success
+        showToast('Notification sent successfully!', 'success');
+        closeNotificationModal();
+
+        // Reset form
+        document.getElementById('notificationForm').reset();
+      })
+      .catch(error => {
+        console.error('Error sending notification:', error);
+        showToast('Failed to send notification. Please try again.', 'error');
+      })
+      .finally(() => {
+        // Re-enable submit button
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalText;
+      });
+  }
+
+  const notificationData = {
+    course_id: selectedCourse,  // Make sure this matches backend expectation
+    title: title,
+    content: message,  // or "message" - make sure it matches backend
+    // Add any other required fields
+  };
+
+  fetch('/lecturer/create_notification', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(notificationData)
+  })
+    .then(response => {
+      console.log('Response status:', response.status);  // Debug log
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      return response.json();
+    })
+    .then(data => {
+      console.log('Response data:', data);  // Debug log
+      if (data.success) {
+        showToast('Notification sent successfully!', 'success');
+        closeNotificationModal();
+      } else {
+        throw new Error(data.message || 'Failed to send notification');
+      }
+    })
+    .catch(error => {
+      console.error('Error details:', error);  // This should show you the exact error
+      showToast('Failed to send notification: ' + error.message, 'error');
+    });
+</script>
+{% endblock %}

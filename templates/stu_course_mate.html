@@ -1,0 +1,491 @@
+{% extends "base.html" %}
+{% block title %}{{ course.title if course else 'Course Materials' }} {% endblock %}
+
+{% block content %}
+<!-- Top Header -->
+<header class="top-header">
+    <div class="search-container">
+        <i class="fas fa-search search-icon"></i>
+        <input type="text" class="search-input" placeholder="Search ..." id="searchInput">
+    </div>
+
+    <div class="user-section">
+        <button class="notification-btn">
+            <i class="fas fa-bell"></i>
+        </button>
+
+        <div class="user-profile">
+            <div class="user-avatar">
+                {% if current_user.profile_pic %}
+                <img src="{{ url_for('static', filename='uploads/profile_pictures/' + current_user.profile_pic) }}"
+                    alt="Profile Picture">
+                {% else %}
+                {{ current_user.username[0].upper() if current_user and current_user.username else 'S' }}
+                {% endif %}
+            </div>
+            <div class="user-info">
+                <h4>{{ current_user.username if current_user and current_user.username else 'Student Name' }}</h4>
+                <p>{{ student_year }}</p>
+            </div>
+        </div>
+    </div>
+</header>
+
+<div class="dashboard-wrapper">
+    <!-- Student Sidebar Navigation -->
+    <aside class="sidebar">
+        <div class="logo-section">
+            <div class="logo-icon">
+                <i class="fas fa-graduation-cap"></i>
+            </div>
+        </div>
+
+        <nav class="nav-menu">
+            <a href="/student/dashboard" class="nav-link">
+                <i class="fas fa-home"></i>
+                Dashboard
+            </a>
+            <a href="/student/courses" class="nav-link active">
+                <i class="fas fa-book"></i>
+                My Courses
+            </a>
+            <a href="/student/practice" class="nav-link">
+                <i class="fas fa-dumbbell"></i>
+                Practice
+            </a>
+            <a href="/student/session" class="nav-link">
+                <i class="fas fa-video"></i>
+                Live Classes
+            </a>
+            <a href="/student/quizzes" class="nav-link">
+                <i class="fas fa-question-circle"></i>
+                Quizzes
+            </a>
+            <a href="/student/profile" class="nav-link">
+                <i class="fas fa-user"></i>
+                Profile
+            </a>
+            <a href="#" class="nav-link" onclick="confirmLogout(event)">
+                <i class="fas fa-sign-out-alt"></i>
+                Logout
+            </a>
+        </nav>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="main-area">
+        <!-- Course Header Banner -->
+        <div class="course-header-banner">
+            <a href="/student/courses" class="back-btn" style="text-decoration: none;">
+                <i class="fas fa-arrow-left"></i>
+                Back to Courses
+            </a>
+            <div class="course-header-content">
+                <div class="course-code">{{ course.code if course else 'BMCS2173' }}</div>
+                <h1 class="course-title">{{ course.title if course else 'Graphic Programming' }}</h1>
+                <div class="course-semester">{{ course.semester if course else '202505 Semester PG' }}</div>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="nav-tabs">
+            <a href="/student/course-details/{{ class_code }}" class="nav-tab" style="text-decoration: none;">
+                <i class="fas fa-stream"></i> Stream
+            </a>
+            <a href="/student/course-materials/{{ class_code }}" class="nav-tab active" style="text-decoration: none;">
+                <i class="fas fa-folder"></i> Materials
+            </a>
+            <a href="/student/course-people/{{ class_code }}" class="nav-tab" style="text-decoration: none;">
+                <i class="fas fa-users"></i> People
+            </a>
+        </div>
+
+        <!-- Materials Content -->
+        <div class="materials-content">
+            <div class="content-layout">
+                <!-- Single materials-main container -->
+                <div class="materials-main">
+                    <!-- Filter Section -->
+                    <div class="filter-section"
+                        style="display: flex; justify-content: space-between; align-items: center;">
+                        <select id="categoryFilter" class="material-filter">
+                            <option value="">All Materials</option>
+                            {% if categories %}
+                            {% for category in categories %}
+                            <option value="{{ category }}">{{ category }}</option>
+                            {% endfor %}
+                            {% else %}
+                            <option value="Lecture">Lecture</option>
+                            <option value="Tutorial">Tutorial</option>
+                            <option value="Practical">Practical</option>
+                            <option value="Extra">Extra</option>
+                            {% endif %}
+                        </select>
+                    </div>
+
+
+                    <!-- Lecture Materials Section -->
+                    <div class="materials-section">
+                        <div class="section-header">
+                            <i class="fas fa-book-open section-icon"></i>
+                            <h2 class="section-title">Lecture Materials</h2>
+                        </div>
+                        <div class="materials-list">
+                            {% if lecture_materials %}
+                            {% for material in lecture_materials %}
+                            <div class="material-item clickable-material" data-id="{{ material._id }}"
+                                data-title="{{ material.title }}" data-category="{{ material.category }}"
+                                data-postedby="{{ material.postedBy }}"
+                                data-postedat="{{ material.postedAt.strftime('%b %d, %Y') }}"
+                                data-files='{{ material.files|tojson }}'
+                                data-previews='{{ material.preview_urls|tojson }}'
+                                data-comments='{{ material.comments|tojson }}' onclick="handleMaterialClick(this)">
+
+                                <div class="material-icon">
+                                    <i class="fas fa-file-alt"></i>
+                                </div>
+                                <div class="material-content">
+                                    <h3 class="material-title">{{ material.title }}</h3>
+                                    <div class="material-meta">
+                                        <span class="material-date">Posted {{ material.postedAt.strftime('%b %d')
+                                            }}</span>
+                                    </div>
+                                </div>
+                                <button class="material-menu"
+                                    onclick="event.stopPropagation(); toggleMaterialMenu('{{ material._id }}')">
+                                    <i class="fas fa-ellipsis-v"></i>
+                                </button>
+                            </div>
+                            {% endfor %}
+                            {% else %}
+                            <p>No lecture materials available yet.</p>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Tutorials Section -->
+                    <div class="materials-section">
+                        <div class="section-header">
+                            <i class="fas fa-lightbulb section-icon"></i>
+                            <h2 class="section-title">Tutorials</h2>
+                        </div>
+                        <div class="materials-list">
+                            {% if tutorial_materials %}
+                            {% for material in tutorial_materials %}
+                            <div class="material-item clickable-material" data-id="{{ material._id }}"
+                                data-title="{{ material.title }}" data-category="{{ material.category }}"
+                                data-postedby="{{ material.postedBy }}"
+                                data-postedat="{{ material.postedAt.strftime('%b %d, %Y') }}"
+                                data-files='{{ material.files|tojson }}'
+                                data-previews='{{ material.preview_urls|tojson }}'
+                                data-comments='{{ material.comments|tojson }}' onclick="handleMaterialClick(this)">
+
+                                <div class="material-icon">
+                                    <i class="fas fa-file-alt"></i>
+                                </div>
+                                <div class="material-content">
+                                    <h3 class="material-title">{{ material.title }}</h3>
+                                    <div class="material-meta">
+                                        <span class="material-date">Posted {{ material.postedAt.strftime('%b %d')
+                                            }}</span>
+                                    </div>
+                                </div>
+                                <button class="material-menu"
+                                    onclick="event.stopPropagation(); toggleMaterialMenu('{{ material._id }}')">
+                                    <i class="fas fa-ellipsis-v"></i>
+                                </button>
+                            </div>
+                            {% endfor %}
+                            {% else %}
+                            <p>No tutorials available yet.</p>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Practicals Section -->
+                    <div class="materials-section">
+                        <div class="section-header">
+                            <i class="fas fa-cogs  section-icon"></i>
+                            <h2 class="section-title">Practicals</h2>
+                        </div>
+                        <div class="materials-list">
+                            {% if practical_materials %}
+                            {% for material in practical_materials %}
+                            <div class="material-item clickable-material" data-id="{{ material._id }}"
+                                data-title="{{ material.title }}" data-category="{{ material.category }}"
+                                data-postedby="{{ material.postedBy }}"
+                                data-postedat="{{ material.postedAt.strftime('%b %d, %Y') }}"
+                                data-files='{{ material.files|tojson }}'
+                                data-previews='{{ material.preview_urls|tojson }}'
+                                data-comments='{{ material.comments|tojson }}' onclick="handleMaterialClick(this)">
+
+                                <div class="material-icon">
+                                    <i class="fas fa-file-alt"></i>
+                                </div>
+                                <div class="material-content">
+                                    <h3 class="material-title">{{ material.title }}</h3>
+                                    <div class="material-meta">
+                                        <span class="material-date">Posted {{ material.postedAt.strftime('%b %d')
+                                            }}</span>
+                                    </div>
+                                </div>
+                                <button class="material-menu"
+                                    onclick="event.stopPropagation(); toggleMaterialMenu('{{ material._id }}')">
+                                    <i class="fas fa-ellipsis-v"></i>
+                                </button>
+                            </div>
+                            {% endfor %}
+                            {% else %}
+                            <p>No practicals available yet.</p>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Extra Materials Section -->
+                    <div class="materials-section">
+                        <div class="section-header">
+                            <i class="fas fa-star section-icon"></i>
+                            <h2 class="section-title">Extra Materials</h2>
+                        </div>
+                        <div class="materials-list">
+                            {% if extra_materials %}
+                            {% for material in extra_materials %}
+                            <div class="material-item clickable-material" data-id="{{ material._id }}"
+                                data-title="{{ material.title }}" data-category="{{ material.category }}"
+                                data-postedby="{{ material.postedBy }}"
+                                data-postedat="{{ material.postedAt.strftime('%b %d, %Y') }}"
+                                data-files='{{ material.files|tojson }}'
+                                data-previews='{{ material.preview_urls|tojson }}'
+                                data-comments='{{ material.comments|tojson }}' onclick="handleMaterialClick(this)">
+
+                                <div class="material-icon">
+                                    <i class="fas fa-file-alt"></i>
+                                </div>
+                                <div class="material-content">
+                                    <h3 class="material-title">{{ material.title }}</h3>
+                                    <div class="material-meta">
+                                        <span class="material-date">Posted {{ material.postedAt.strftime('%b %d')
+                                            }}</span>
+                                    </div>
+                                </div>
+                                <button class="material-menu"
+                                    onclick="event.stopPropagation(); toggleMaterialMenu('{{ material._id }}')">
+                                    <i class="fas fa-ellipsis-v"></i>
+                                </button>
+                            </div>
+                            {% endfor %}
+                            {% else %}
+                            <p>No extra materials available yet.</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Material Menu Dropdown -->
+        <div id="materialMenuDropdown" class="dropdown-menu">
+            <div class="dropdown-item" onclick="downloadMaterial(event)">
+                <i class="fas fa-download"></i>
+                Download
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Material File Modal -->
+<div id="materialModalOverlay" class="modal-overlay" style="display:none;" onclick="closeMaterialModal()"></div>
+<div id="materialModal" class="file-modal" style="display:none;">
+    <div class="modal-content material-detail-modal">
+        <div class="modal-header">
+            <div>
+                <h2 id="materialModalTitle" class="material-title"></h2>
+                <span id="materialPostedInfo" class="material-meta"></span>
+            </div>
+            <button class="close-btn" onclick="closeMaterialModal()">&times;</button>
+        </div>
+        <div id="materialFilesContainer" class="material-files-grid"></div>
+        <hr class="material-section-divider">
+        <h4 class="material-comments-title">Class Comments</h4>
+        <div id="materialCommentList" class="comment-list"> </div>
+        <div class="class-comment-container">
+            <form id="materialCommentForm" method="POST" action="">
+                <input type="text" id="materialCommentInput" name="content" placeholder="Add class comment..."
+                    required />
+                <button type="submit" id="materialCommentSend"><i class="fas fa-paper-plane"></i></button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentMaterialId = null;
+
+    document.getElementById('categoryFilter').addEventListener('change', function () {
+        const selectedCategory = this.value.toLowerCase();
+        const materialItems = document.querySelectorAll('.material-item');
+
+        // Show all materials 
+        if (!selectedCategory) {
+            materialItems.forEach(item => {
+                item.style.display = 'flex';
+            });
+        } else {
+            // Hide all materials initially
+            materialItems.forEach(item => {
+                const itemCategory = item.getAttribute('data-category').toLowerCase();
+
+                if (itemCategory === selectedCategory) {
+                    item.style.display = 'flex';  // Show only selected category
+                } else {
+                    item.style.display = 'none';  // Hide others
+                }
+            });
+        }
+    });
+
+    // Material menu functionality
+    function toggleMaterialMenu(materialId) {
+        currentMaterialId = materialId;
+        const dropdown = document.getElementById('materialMenuDropdown');
+        const button = event.target.closest('.material-menu');
+        const rect = button.getBoundingClientRect();
+
+        dropdown.style.display = dropdown.style.display === 'block' ? 'none' : 'block';
+        dropdown.style.top = (rect.top + window.scrollY + button.offsetHeight) + 'px';
+        dropdown.style.left = (rect.left + window.scrollX - 150) + 'px';
+
+        // Close dropdown when clicking outside
+        setTimeout(() => {
+            document.addEventListener('click', closeDropdownOnClickOutside);
+        }, 0);
+    }
+
+    function closeDropdownOnClickOutside(event) {
+        const materialDropdown = document.getElementById('materialMenuDropdown');
+
+        if (!event.target.closest('.dropdown-menu') && !event.target.closest('.material-menu')) {
+            materialDropdown.style.display = 'none';
+            document.removeEventListener('click', closeDropdownOnClickOutside);
+        }
+    }
+
+    // Material actions
+    function downloadMaterial(event) {
+        event.stopPropagation();
+
+        const item = document.querySelector(`[data-id='${currentMaterialId}']`);
+        if (!item) return;
+
+        const files = JSON.parse(item.getAttribute("data-files") || "[]");
+
+        if (files.length === 0) {
+            alert("No files to download.");
+        } else if (files.length === 1) {
+            const link = document.createElement("a");
+            link.href = files[0];
+            link.download = '';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        } else {
+            handleMaterialClick(item);
+        }
+    }
+
+    function showMaterialFileName(input) {
+        const fileNameDisplay = document.getElementById('fileName');
+
+        if (!input.files || input.files.length === 0) {
+            fileNameDisplay.textContent = 'No file chosen';
+            return;
+        }
+
+        if (input.files.length === 1) {
+            fileNameDisplay.textContent = input.files[0].name;
+        } else {
+            const fileList = Array.from(input.files).map(file => `<li>${file.name}</li>`).join('');
+            fileNameDisplay.innerHTML = `
+            ${input.files.length} files selected:
+            <ul style="margin:5px 0; padding-left:18px;">${fileList}</ul>
+        `;
+        }
+    }
+    
+    function handleMaterialClick(el) {
+        const title = el.getAttribute("data-title");
+        const postedBy = el.getAttribute("data-postedby");
+        const postedAt = el.getAttribute("data-postedat");
+        const files = JSON.parse(el.getAttribute("data-files") || "[]");
+        const previews = JSON.parse(el.getAttribute("data-previews") || "[]");
+        const comments = JSON.parse(el.getAttribute("data-comments") || "[]");
+        const postId = el.getAttribute("data-id");
+
+        // === Set modal header ===
+        document.getElementById("materialModalTitle").textContent = title;
+        document.getElementById("materialPostedInfo").textContent = `${postedBy} • ${postedAt}`;
+
+        // === Populate files ===
+        const filesContainer = document.getElementById("materialFilesContainer");
+        filesContainer.innerHTML = "";
+        files.forEach((fileUrl, index) => {
+            const card = document.createElement("div");
+            card.className = "material-file-card";
+
+            const img = document.createElement("img");
+            img.className = "material-file-thumb";
+            img.src = previews[index] || "/static/img/file-icon.png";
+
+            const infoDiv = document.createElement("div");
+            infoDiv.className = "material-file-info";
+
+            const fileLink = document.createElement("a");
+            fileLink.href = fileUrl;
+            fileLink.target = "_blank";
+            fileLink.textContent = fileUrl.split("/").pop();
+
+            const fileType = document.createElement("div");
+            fileType.className = "material-file-type";
+            fileType.textContent = fileUrl.split(".").pop().toUpperCase();
+
+            infoDiv.appendChild(fileLink);
+            infoDiv.appendChild(fileType);
+            card.appendChild(img);
+            card.appendChild(infoDiv);
+
+            filesContainer.appendChild(card);
+        });
+
+        // === Render comments ===
+        renderMaterialComments(comments);
+
+        // === Update form action to use same backend route as announcements ===
+        const commentForm = document.getElementById("materialCommentForm");
+        if (commentForm) {
+            commentForm.setAttribute("action", `/student/comment/${postId}`);
+        }
+
+        // === Show modal ===
+        document.getElementById("materialModalOverlay").style.display = "block";
+        document.getElementById("materialModal").style.display = "block";
+    }
+
+    function closeMaterialModal() {
+        document.getElementById("materialModalOverlay").style.display = "none";
+        document.getElementById("materialModal").style.display = "none";
+    }
+
+    // === Render comments ===
+    function renderMaterialComments(comments) {
+        const list = document.getElementById("materialCommentList");
+        list.innerHTML = "";
+        comments.forEach(c => {
+            const item = document.createElement("div");
+            item.className = "comment-item";
+            item.innerHTML = `<strong>${c.user}</strong>: ${c.content}`;
+            list.appendChild(item);
+        });
+    }
+</script>
+
+{% endblock %}

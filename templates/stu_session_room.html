@@ -1,0 +1,1399 @@
+{% extends "base.html" %}
+{% block title %}Live Session - Student{% endblock %}
+
+{% block content %}
+<div class="session-room">
+    <!-- Main Video Area -->
+    <div class="video-area-container">
+        <div class="video-wrapper">
+            <video id="mainVideo" autoplay muted playsinline
+                style="width: 100%; height: auto; background: black;"></video>
+            <div id="raiseHandPopupContainer" class="raise-hand-popup-container"></div>
+            <div id="presenceToastStack" class="presence-toast-stack" aria-live="polite" aria-atomic="true"></div>
+        </div>
+
+        <div class="bottom-toolbar-fixed">
+            <div class="class-info">
+                <div id="classFooter" class="class-footer">
+                    Class • {{ session.classCode }} • <span id="liveClock">--:--</span>
+                </div>
+            </div>
+            <div class="toolbar-controls">
+                <button id="toggleMicBtn"><i class="fas fa-microphone-slash"></i></button>
+                <button id="toggleCamBtn"><i class="fas fa-video-slash"></i></button>
+                <button id="raiseHandBtn" title="Raise Hand"><i class="fas fa-hand-paper"></i></button>
+                <div class="toolbar-menu-wrapper">
+                    <button id="emojiBtn" class="toolbar-btn" title="Send Emoji">
+                        <i class="fas fa-smile"></i>
+                    </button>
+                    <div id="emojiDropdown" class="toolbar-dropdown">
+                        <button class="emoji-option">👏</button>
+                        <button class="emoji-option">🙌</button>
+                        <button class="emoji-option">👍</button>
+                    </div>
+                </div>
+                <button class="leave-btn" onclick="leaveSession()">
+                    <i class="fas fa-sign-out-alt"></i>Leave
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chat Panel -->
+    <div class="chat-panel">
+        <div class="panel-tabs">
+            <i class="fas fa-comment active" id="tabChat"></i>
+            <i class="fas fa-user-friends" id="tabParticipants">
+                <span id="participantCount"
+                    style="background: grey; color: white; font-size: 10px; border-radius: 10px; padding: 1px 6px; margin-left: 5px;"></span>
+            </i>
+            <i class="fas fa-clipboard-list" id="tabQuiz"></i>
+        </div>
+
+        <div class="panel-content">
+            <!-- Chat Messages -->
+            <div id="chatPanel">
+                <h4 class="panel-title">In-call Messages</h4>
+                <div class="chat-messages" id="chatMessages"></div>
+            </div>
+
+            <!-- Participant List -->
+            <div id="participantPanel" style="display: none;">
+                <h4 class="panel-title">Participants</h4>
+                <div id="participantList" class="participant-list"></div>
+            </div>
+
+            <!-- Quiz Panel -->
+            <div id="quizPanel" style="display: none;">
+                <h4 class="panel-title">Quiz</h4>
+                <div class="quiz-header">
+                    <span class="question-counter" id="questionCounter"></span>
+                    <div id="quizTimer"></div>
+                    <span id="streakBadge" class="hidden">🔥 Streak x3!</span>
+                </div>
+                <div class="progress-container">
+                    <div class="progress-bar" id="progressBar"></div>
+                </div>
+                <div id="quizContent">
+                    <div id="activeQuiz" style="display: none;">
+                        <h5 id="quizTitle"></h5>
+                        <p id="quizQuestion"></p>
+                        <div id="quizOptions" style="margin-top: 10px;"></div>
+                        <div class="quiz-nav-container">
+                            <button id="nextQuestionBtn" class="quiz-nav-btn">Next</button>
+                        </div>
+                        <div id="quizFeedback" style="margin-top: 10px; font-weight: bold;"></div>
+                    </div>
+                    <p id="noQuizMsg">No active quiz at the moment.</p>
+                </div>
+            </div>
+
+            <!-- Results Panel -->
+            <div id="resultsPanel" style="display:none;" class="results-page">
+                <h2 class="results-title">Quiz Completed!</h2>
+                <div class="score-circle">
+                    <svg viewBox="0 0 120 120">
+                        <circle class="bg" cx="60" cy="60" r="54" />
+                        <circle class="progress" cx="60" cy="60" r="54" />
+                    </svg>
+                    <div class="score-text">
+                        <span id="correctCount">0</span> / <span id="totalQuestions">0</span>
+                    </div>
+                </div>
+                <div id="resultsMessage" class="results-message"></div>
+            </div>
+
+            <!-- Leaderboard Panel -->
+            <div id="leaderboardPanel" style="display: none;">
+                <h4 class="panel-title">Leaderboard</h4>
+                <div id="podiumContainer" class="podium-container"></div>
+                <div id="remainingPlayers" class="leaderboard-list"></div>
+                <button id="backToQuizBtn" class="btn-back">← Back</button>
+            </div>
+        </div>
+
+        <div class="chat-input-area">
+            <input type="text" placeholder="Send a message..." id="chatInput">
+            <button type="submit" id="sendChatBtn"><i class="fas fa-paper-plane"></i></button>
+        </div>
+
+        <!-- Self View -->
+        <div class="self-view">
+            <video id="selfVideo" autoplay muted></video>
+        </div>
+    </div>
+</div>
+
+<!-- Modals -->
+<div id="gentleAlert">⚠ You're losing focus. Please return to the session.</div>
+
+<div id="focusPromptModal">
+    <div class="focusContainer">
+        <h2>⚠ You're Inactive</h2>
+        <p>Please refocus on the session.</p>
+        <p style="margin-bottom: 24px; font-size: 14px; color: #777;">
+            You have <span id="countdown" style="font-weight: 600; color: #222;">60</span> seconds before being removed.
+        </p>
+        <div style="display: flex; justify-content: center; gap: 12px;">
+            <button onclick="acknowledgeFocusPrompt()" onmouseover="this.style.backgroundColor='#1e40af'"
+                onmouseout="this.style.backgroundColor='#2563eb'">
+                Got it
+            </button>
+        </div>
+    </div>
+</div>
+
+<div id="cameraOffModal" class="modal" style="display: none;">
+    <div class="modal-content">
+        <h4>Camera is Off</h4>
+        <p>Your camera is off. Please turn it on.</p>
+    </div>
+    <div class="modal-footer">
+        <button id="closeModalBtn" class="btn">OK</button>
+    </div>
+</div>
+
+<script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+<script>
+    //-----------------------------------------------------------------------------
+    // 1. CONSTANTS & GLOBAL VARIABLES
+    //-----------------------------------------------------------------------------
+    const CONFIG = {
+        room: "{{ session.classCode }}",
+        username: "{{ current_user.username if current_user else 'Guest' }}",
+        studentId: "{{ current_user.student_id }}",
+        emojiCooldown: 300,
+        idleTimeout: 10000,
+        focusSnapInterval: 5000
+    };
+
+    const ELEMENTS = {
+        mainVideo: document.getElementById("mainVideo"),
+        selfVideo: document.getElementById("selfVideo"),
+        chatInput: document.getElementById("chatInput"),
+        chatMessages: document.getElementById("chatMessages"),
+        participantList: document.getElementById("participantList"),
+        participantCount: document.getElementById("participantCount")
+    };
+
+    const SOUNDS = {
+        correct: new Audio("/static/sounds/correct.wav"),
+        wrong: new Audio("/static/sounds/wrong.wav"),
+        raiseHand: new Audio("/static/sounds/raise.mp3"),
+        warning: new Audio("/static/sounds/warning.mp3")
+    };
+
+    // Set sound volumes
+    Object.values(SOUNDS).forEach(sound => sound.volume = 0.5);
+
+    let STATE = {
+        // WebRTC
+        socket: io(),
+        pc: null,
+        localStream: null,
+        lecturerStream: null,
+
+        // UI State
+        participantList: {},
+        isHandRaised: false,
+        emojiMenuOpen: false,
+        lastEmojiTime: 0,
+
+        // Focus Monitoring
+        currentFocusState: "tab-visible",
+        warningLevel: 0,
+        globalCountdownTimer: null,
+        globalKickTimeout: null,
+        idleTimeout: null,
+
+        // Quiz
+        currentQuiz: null,
+        currentQuestionIndex: 0,
+        selectedIndex: null,
+        quizTimerInterval: null,
+        quizEndTime: null,
+        collectedAnswers: [],
+        streakCount: 0,
+        quizStart: null
+    };
+
+    //-----------------------------------------------------------------------------
+    // 2. INITIALIZATION
+    //-----------------------------------------------------------------------------
+    document.addEventListener('DOMContentLoaded', function () {
+        console.log('[STUDENT SESSION] Initializing...');
+
+        // Initialize all modules
+        WebRTCManager.init();
+        UIControllers.init();
+        ChatManager.init();
+        QuizManager.init();
+        ParticipantManager.init();
+        TabManager.init();
+        FocusManager.init();
+        UtilityManager.init();
+
+        console.log('[STUDENT SESSION] All modules initialized');
+    });
+
+    //-----------------------------------------------------------------------------
+    // 3. WEBRTC MANAGER
+    //-----------------------------------------------------------------------------
+    const WebRTCManager = {
+        init() {
+            this.setupSocketListeners();
+            this.getUserMedia();
+        },
+
+        setupSocketListeners() {
+            STATE.socket.emit("join-room", {
+                room: CONFIG.room,
+                username: CONFIG.username,
+                role: "student"
+            });
+
+            STATE.socket.on("offer", this.handleOffer.bind(this));
+            STATE.socket.on("ice-candidate", this.handleIceCandidate.bind(this));
+            STATE.socket.on("screen-share-started", this.handleScreenShareStarted.bind(this));
+            STATE.socket.on("screen-share-stopped", this.handleScreenShareStopped.bind(this));
+        },
+
+        async handleOffer({ offer, from }) {
+            STATE.pc = new RTCPeerConnection();
+
+            STATE.pc.onicecandidate = (event) => {
+                if (event.candidate) {
+                    STATE.socket.emit("ice-candidate", { candidate: event.candidate, to: from });
+                }
+            };
+
+            STATE.pc.ontrack = (event) => {
+                console.log("Receiving track:", event.track.kind);
+                const remoteStream = event.streams[0];
+                ELEMENTS.mainVideo.srcObject = remoteStream;
+                ELEMENTS.mainVideo.onloadedmetadata = () => {
+                    ELEMENTS.mainVideo.play().catch(err => console.warn("Auto-play blocked:", err));
+                };
+            };
+
+            await STATE.pc.setRemoteDescription(new RTCSessionDescription(offer));
+            const answer = await STATE.pc.createAnswer();
+            await STATE.pc.setLocalDescription(answer);
+            STATE.socket.emit("answer", { answer, to: from });
+        },
+
+        handleIceCandidate({ candidate }) {
+            if (STATE.pc && candidate) {
+                STATE.pc.addIceCandidate(new RTCIceCandidate(candidate));
+            }
+        },
+
+        handleScreenShareStarted({ by }) {
+            console.log(`[STUDENT] Screen shared by ${by}`);
+            if (STATE.pc) {
+                const receiver = STATE.pc.getReceivers().find(r => r.track && r.track.kind === "video");
+                if (receiver) {
+                    const sharedStream = new MediaStream([receiver.track]);
+                    ELEMENTS.mainVideo.srcObject = sharedStream;
+                }
+            }
+        },
+
+        handleScreenShareStopped() {
+            console.log("[STUDENT] Screen sharing stopped");
+            if (STATE.lecturerStream) {
+                ELEMENTS.mainVideo.srcObject = STATE.lecturerStream;
+            }
+        },
+
+        async getUserMedia() {
+            try {
+                STATE.localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+                ELEMENTS.selfVideo.srcObject = STATE.localStream;
+                ELEMENTS.selfVideo.play();
+
+                this.updateControlButtons();
+            } catch (error) {
+                console.error("Failed to get webcam", error);
+            }
+        },
+
+        updateControlButtons() {
+            const audioTrack = STATE.localStream?.getAudioTracks()[0];
+            const videoTrack = STATE.localStream?.getVideoTracks()[0];
+
+            document.getElementById("toggleMicBtn").innerHTML = audioTrack?.enabled
+                ? '<i class="fas fa-microphone"></i>'
+                : '<i class="fas fa-microphone-slash"></i>';
+
+            document.getElementById("toggleCamBtn").innerHTML = videoTrack?.enabled
+                ? '<i class="fas fa-video"></i>'
+                : '<i class="fas fa-video-slash"></i>';
+        }
+    };
+
+    //-----------------------------------------------------------------------------
+    // 4. UI CONTROLLERS
+    //-----------------------------------------------------------------------------
+    const UIControllers = {
+        init() {
+            this.setupToolbarControls();
+            this.setupEmojiControls();
+            this.setupRaiseHand();
+            this.startClock();
+        },
+
+        setupToolbarControls() {
+            document.getElementById("toggleMicBtn").addEventListener("click", this.toggleMicrophone);
+            document.getElementById("toggleCamBtn").addEventListener("click", this.toggleCamera);
+        },
+
+        toggleMicrophone() {
+            const audioTrack = STATE.localStream?.getAudioTracks()[0];
+            if (audioTrack) {
+                audioTrack.enabled = !audioTrack.enabled;
+                document.getElementById("toggleMicBtn").innerHTML = audioTrack.enabled
+                    ? '<i class="fas fa-microphone"></i>'
+                    : '<i class="fas fa-microphone-slash"></i>';
+            }
+        },
+
+        toggleCamera() {
+            const videoTrack = STATE.localStream?.getVideoTracks()[0];
+            if (videoTrack) {
+                videoTrack.enabled = !videoTrack.enabled;
+                document.getElementById("toggleCamBtn").innerHTML = videoTrack.enabled
+                    ? '<i class="fas fa-video"></i>'
+                    : '<i class="fas fa-video-slash"></i>';
+
+                FocusManager.updateCameraStatus(videoTrack.enabled ? 'on' : 'off');
+            }
+        },
+
+        setupEmojiControls() {
+            document.getElementById("emojiBtn").addEventListener("click", () => {
+                const dropdown = document.getElementById("emojiDropdown");
+                STATE.emojiMenuOpen = !STATE.emojiMenuOpen;
+                dropdown.style.display = STATE.emojiMenuOpen ? "flex" : "none";
+            });
+
+            document.querySelectorAll("#emojiDropdown .emoji-option").forEach(button => {
+                button.addEventListener("click", () => {
+                    const selectedEmoji = button.textContent;
+                    STATE.socket.emit("send-emoji", { room: CONFIG.room, emoji: selectedEmoji });
+                    this.showFloatingEmoji(selectedEmoji);
+                });
+            });
+
+            STATE.socket.on("receive-emoji", (data) => {
+                this.showFloatingEmoji(data.emoji);
+            });
+        },
+
+        setupRaiseHand() {
+            document.getElementById("raiseHandBtn").addEventListener("click", () => {
+                STATE.isHandRaised = !STATE.isHandRaised;
+                document.getElementById("raiseHandBtn").classList.toggle("active", STATE.isHandRaised);
+
+                STATE.socket.emit("raise-hand", {
+                    sid: STATE.socket.id,
+                    username: CONFIG.username,
+                    room: CONFIG.room,
+                    isRaised: STATE.isHandRaised
+                });
+
+                const container = document.getElementById("raiseHandPopupContainer");
+                if (STATE.isHandRaised) {
+                    SOUNDS.raiseHand.play();
+                    const popup = document.createElement("div");
+                    popup.id = "activeRaiseHandPopup";
+                    popup.className = "raise-hand-popup";
+                    popup.innerHTML = `<i class="fas fa-hand-paper"></i> ${CONFIG.username} has raised hand`;
+                    container.appendChild(popup);
+                } else {
+                    const existingPopup = document.getElementById("activeRaiseHandPopup");
+                    if (existingPopup) existingPopup.remove();
+                }
+            });
+        },
+
+        showFloatingEmoji(emoji) {
+            const now = Date.now();
+            if (now - STATE.lastEmojiTime < CONFIG.emojiCooldown) return;
+            STATE.lastEmojiTime = now;
+
+            const emojiEl = document.createElement("div");
+            emojiEl.className = "floating-emoji";
+            emojiEl.textContent = emoji;
+
+            const videoArea = document.querySelector(".video-wrapper");
+            const rect = videoArea.getBoundingClientRect();
+            const safeWidth = rect.width - 350;
+            const randomX = Math.random() * safeWidth;
+            emojiEl.style.left = `${(randomX / rect.width) * 100}%`;
+
+            videoArea.appendChild(emojiEl);
+            setTimeout(() => emojiEl.remove(), 1500);
+        },
+
+        startClock() {
+            const updateClock = () => {
+                const now = new Date();
+                const hh = now.getHours().toString().padStart(2, '0');
+                const mm = now.getMinutes().toString().padStart(2, '0');
+                document.getElementById("liveClock").textContent = `${hh}:${mm}`;
+            };
+
+            updateClock();
+            setInterval(updateClock, 1000);
+        }
+    };
+
+    //-----------------------------------------------------------------------------
+    // 5. CHAT MANAGER
+    //-----------------------------------------------------------------------------
+    const ChatManager = {
+        init() {
+            this.setupEventListeners();
+            this.setupSocketListeners();
+        },
+
+        setupEventListeners() {
+            const sendBtn = document.getElementById("sendChatBtn");
+            sendBtn.addEventListener("click", this.sendMessage.bind(this));
+
+            ELEMENTS.chatInput.addEventListener("keydown", (e) => {
+                if (e.isComposing || e.key === "Process") return;
+                if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    this.sendMessage();
+                }
+            });
+        },
+
+        setupSocketListeners() {
+            STATE.socket.on("receive_message", this.receiveMessage.bind(this));
+        },
+
+        sendMessage() {
+            const message = ELEMENTS.chatInput.value.trim();
+            if (!message) return;
+
+            STATE.socket.emit("send_message", {
+                username: CONFIG.username,
+                message,
+                room: CONFIG.room
+            });
+            ELEMENTS.chatInput.value = "";
+        },
+
+        receiveMessage(data) {
+            ELEMENTS.chatMessages.innerHTML += `<p><strong>${data.username}:</strong> ${data.message}</p>`;
+            ELEMENTS.chatMessages.scrollTop = ELEMENTS.chatMessages.scrollHeight;
+        }
+    };
+
+    //-----------------------------------------------------------------------------
+    // 6. QUIZ MANAGER
+    //-----------------------------------------------------------------------------
+    const QuizManager = {
+        init() {
+            this.setupSocketListeners();
+            this.setupEventListeners();
+            this.setIdleView(true);
+        },
+
+        setupSocketListeners() {
+            STATE.socket.on('receive-quiz', this.handleReceiveQuiz.bind(this));
+            STATE.socket.on("update-leaderboard", this.updateLeaderboard.bind(this));
+        },
+
+        setupEventListeners() {
+            document.getElementById('nextQuestionBtn').addEventListener('click', this.handleNextQuestion.bind(this));
+            document.getElementById("backToQuizBtn").addEventListener("click", this.backToQuiz.bind(this));
+            document.getElementById('tabQuiz').addEventListener('click', () => {
+                if (!STATE.currentQuiz) this.setIdleView(true);
+            });
+        },
+
+        handleReceiveQuiz(quiz) {
+            STATE.currentQuiz = quiz;
+            STATE.currentQuestionIndex = 0;
+            STATE.collectedAnswers = [];
+            STATE.streakCount = 0;
+            STATE.quizStart = new Date().toISOString();
+
+            document.getElementById('streakBadge').classList.add('hidden');
+            this.setIdleView(false);
+            document.getElementById('quizPanel').style.display = 'block';
+            this.renderQuestion();
+            this.startCountdown(quiz.duration || 60);
+            document.getElementById('tabQuiz').click();
+        },
+
+        setIdleView(isIdle) {
+            const elements = {
+                quizPanel: document.getElementById('quizPanel'),
+                header: document.querySelector('#quizPanel .quiz-header'),
+                progress: document.querySelector('.progress-container'),
+                active: document.getElementById('activeQuiz'),
+                noQuiz: document.getElementById('noQuizMsg')
+            };
+
+            Object.values(elements).forEach(el => {
+                if (!el) return;
+                if (isIdle) {
+                    el.style.display = ['quizPanel', 'header', 'progress', 'active'].includes(
+                        Object.keys(elements).find(key => elements[key] === el)
+                    ) ? 'none' : 'block';
+                } else {
+                    el.style.display = el === elements.noQuiz ? 'none' :
+                        (el === elements.header ? 'flex' : 'block');
+                }
+            });
+        },
+
+        renderQuestion() {
+            const q = STATE.currentQuiz.questions[STATE.currentQuestionIndex];
+            STATE.selectedIndex = null;
+
+            const feedback = document.getElementById('quizFeedback');
+            const nextBtn = document.getElementById('nextQuestionBtn');
+
+            document.getElementById('quizQuestion').textContent =
+                q.question || q.questionText || 'No question text available';
+
+            feedback.textContent = '';
+            feedback.className = '';
+            nextBtn.disabled = true;
+
+            this.renderOptions(q);
+            this.updateProgress();
+        },
+
+        renderOptions(question) {
+            const container = document.getElementById('quizOptions');
+            container.innerHTML = '';
+
+            question.options.forEach((opt, i) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'quiz-option-btn';
+                btn.innerHTML = `
+                    <span class="option-label">${String.fromCharCode(65 + i)}</span>
+                    <span>${opt}</span>
+                `;
+
+                btn.addEventListener('click', () => {
+                    [...container.children].forEach(c => c.classList.remove('selected'));
+                    btn.classList.add('selected');
+                    STATE.selectedIndex = i;
+
+                    this.selectAnswer(
+                        question.questionID || `Q${STATE.currentQuestionIndex + 1}`,
+                        String.fromCharCode(65 + i)
+                    );
+
+                    document.getElementById('nextQuestionBtn').disabled = false;
+                });
+
+                container.appendChild(btn);
+            });
+        },
+
+        updateProgress() {
+            const total = STATE.currentQuiz.questions.length;
+            const current = STATE.currentQuestionIndex + 1;
+            document.getElementById('questionCounter').textContent = `Question ${current}/${total}`;
+            document.getElementById('progressBar').style.width = `${(current / total) * 100}%`;
+        },
+
+        selectAnswer(questionID, selectedOption) {
+            const existing = STATE.collectedAnswers.find(a => a.questionID === questionID);
+            if (existing) {
+                existing.selectedOption = selectedOption;
+            } else {
+                STATE.collectedAnswers.push({ questionID, selectedOption });
+            }
+        },
+
+        handleNextQuestion() {
+            const nextBtn = document.getElementById('nextQuestionBtn');
+            nextBtn.disabled = true;
+
+            const q = STATE.currentQuiz.questions[STATE.currentQuestionIndex];
+            const optionMap = { A: 0, B: 1, C: 2, D: 3 };
+            const correctIndex = Number.isInteger(q.correctIndex)
+                ? q.correctIndex
+                : (q.correctOption ? optionMap[q.correctOption.toUpperCase()] : undefined);
+
+            const isCorrect = Number.isInteger(correctIndex) && STATE.selectedIndex === correctIndex;
+            this.revealAnswer(isCorrect, correctIndex);
+
+            setTimeout(() => {
+                this.goNextOrFinish();
+            }, 4000);
+        },
+
+        revealAnswer(isCorrect, correctIndex) {
+            const container = document.getElementById('quizOptions');
+            const nodes = Array.from(container?.children || []);
+            const feedback = document.getElementById('quizFeedback');
+
+            nodes.forEach(n => n.disabled = true);
+
+            if (Number.isInteger(STATE.selectedIndex) && nodes[STATE.selectedIndex]) {
+                nodes[STATE.selectedIndex].classList.add(isCorrect ? 'option-correct' : 'option-wrong');
+            }
+            if (Number.isInteger(correctIndex) && nodes[correctIndex]) {
+                nodes[correctIndex].classList.add('option-correct');
+            }
+
+            if (isCorrect) {
+                feedback.textContent = 'Correct!';
+                feedback.className = 'correct';
+                SOUNDS.correct.play();
+                STATE.streakCount++;
+                if (STATE.streakCount >= 3) {
+                    document.getElementById('streakBadge').classList.remove('hidden');
+                }
+            } else {
+                feedback.textContent = 'Incorrect.';
+                feedback.className = 'incorrect';
+                SOUNDS.wrong.play();
+                STATE.streakCount = 0;
+                document.getElementById('streakBadge').classList.add('hidden');
+            }
+        },
+
+        goNextOrFinish() {
+            const isLast = STATE.currentQuestionIndex >= STATE.currentQuiz.questions.length - 1;
+            if (isLast) {
+                this.finishQuiz();
+            } else {
+                STATE.currentQuestionIndex++;
+                this.renderQuestion();
+                document.getElementById('nextQuestionBtn').disabled = true;
+                STATE.selectedIndex = null;
+            }
+        },
+
+        finishQuiz() {
+            clearInterval(STATE.quizTimerInterval);
+
+            STATE.socket.emit('submit-answer', {
+                quizID: STATE.currentQuiz.quizID,
+                studentID: CONFIG.studentId,
+                answers: STATE.collectedAnswers,
+                startedAt: STATE.quizStart,
+            });
+
+            const correctCount = this.calculateScore();
+            this.showResultsPanel(correctCount, STATE.currentQuiz.questions.length);
+        },
+
+        calculateScore() {
+            let correctCount = 0;
+            const optionMap = { A: 0, B: 1, C: 2, D: 3 };
+
+            STATE.currentQuiz.questions.forEach((q) => {
+                const ans = STATE.collectedAnswers.find(a => a.questionID === q.questionID);
+                const correctIndex = Number.isInteger(q.correctIndex)
+                    ? q.correctIndex
+                    : (q.correctOption ? optionMap[q.correctOption.toUpperCase()] : undefined);
+
+                if (ans && Number.isInteger(correctIndex) &&
+                    optionMap[ans.selectedOption] === correctIndex) {
+                    correctCount++;
+                }
+            });
+
+            return correctCount;
+        },
+
+        showResultsPanel(correct, total) {
+            this.setIdleView(true);
+            document.getElementById('quizPanel').style.display = 'none';
+            document.getElementById('leaderboardPanel').style.display = 'none';
+            document.getElementById('resultsPanel').style.display = 'block';
+
+            document.getElementById('totalQuestions').textContent = total;
+            document.getElementById('correctCount').textContent = 0;
+
+            const progressCircle = document.querySelector('.score-circle circle.progress');
+            const circumference = 2 * Math.PI * 54;
+            const targetOffset = circumference - (correct / total) * circumference;
+
+            // Animate count up
+            let count = 0;
+            const countInterval = setInterval(() => {
+                if (count >= correct) {
+                    clearInterval(countInterval);
+                } else {
+                    count++;
+                    document.getElementById('correctCount').textContent = count;
+                }
+            }, 50);
+
+            // Animate progress ring
+            setTimeout(() => {
+                progressCircle.style.strokeDashoffset = targetOffset;
+            }, 200);
+
+            const msg = document.getElementById('resultsMessage');
+            msg.textContent = correct === total ? "Perfect Score! 🎯" : "Well done!";
+
+            // Show leaderboard after delay
+            setTimeout(() => {
+                document.getElementById('resultsPanel').style.display = 'none';
+                document.getElementById('leaderboardPanel').style.display = 'block';
+                STATE.socket.emit('get-leaderboard', { quizID: STATE.currentQuiz.quizID });
+            }, 4000);
+        },
+
+        startCountdown(durationInSeconds) {
+            clearInterval(STATE.quizTimerInterval);
+            const timerEl = document.getElementById('quizTimer');
+            STATE.quizEndTime = Date.now() + durationInSeconds * 1000;
+
+            STATE.quizTimerInterval = setInterval(() => {
+                const now = Date.now();
+                const timeLeft = Math.max(0, STATE.quizEndTime - now);
+                const minutes = Math.floor(timeLeft / 60000);
+                const seconds = Math.floor((timeLeft % 60000) / 1000);
+
+                timerEl.textContent = `Time left: ${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+
+                if (timeLeft <= 30000) {
+                    timerEl.classList.add('warning');
+                } else {
+                    timerEl.classList.remove('warning');
+                }
+
+                if (timeLeft <= 0) {
+                    clearInterval(STATE.quizTimerInterval);
+                    timerEl.textContent = "Time's up!";
+                    this.finishQuiz();
+                }
+            }, 1000);
+        },
+
+        updateLeaderboard(data) {
+            const podiumContainer = document.getElementById("podiumContainer");
+            const remainingPlayers = document.getElementById("remainingPlayers");
+
+            podiumContainer.innerHTML = "";
+            remainingPlayers.innerHTML = "";
+
+            if (!data || !data.length) {
+                remainingPlayers.innerHTML = `<p class="no-data">No scores yet.</p>`;
+                return;
+            }
+
+            const podiumOrder = [
+                { pos: 2, class: "podium-2nd", rankClass: "rank-2" },
+                { pos: 1, class: "podium-1st", rankClass: "rank-1" },
+                { pos: 3, class: "podium-3rd", rankClass: "rank-3" }
+            ];
+
+            podiumOrder.forEach((item) => {
+                const player = data[item.pos - 1];
+                if (player) {
+                    podiumContainer.innerHTML += `
+                        <div class="podium ${item.class}">
+                            <div class="rank-badge ${item.rankClass}">${item.pos}</div>
+                            <div class="podium-name">${player.name || "Unknown"}</div>
+                            <div class="podium-score">${player.score} pts</div>
+                        </div>
+                    `;
+                }
+            });
+
+            const others = data.slice(3, 5);
+            others.forEach((player, i) => {
+                remainingPlayers.innerHTML += `
+                    <div class="leaderboard-entry">
+                        <span style="color:black;">#${i + 4} ${player.name || "Unknown"}</span>
+                        <span class="score">${player.score}</span>
+                    </div>
+                `;
+            });
+        },
+
+        backToQuiz() {
+            document.getElementById("leaderboardPanel").style.display = "none";
+            document.getElementById("quizPanel").style.display = "block";
+        }
+    };
+
+    //-----------------------------------------------------------------------------
+    // 7. PARTICIPANT MANAGER
+    //-----------------------------------------------------------------------------
+    const ParticipantManager = {
+        init() {
+            this.setupSocketListeners();
+        },
+
+        setupSocketListeners() {
+            STATE.socket.on("user-joined", this.handleUserJoined.bind(this));
+            STATE.socket.on("user-left", this.handleUserLeft.bind(this));
+            STATE.socket.on("update-participants", this.handleUpdateParticipants.bind(this));
+        },
+
+        handleUserJoined({ sid, username, role, profile_pic }) {
+            STATE.participantList[sid] = { sid, username, role, profile_pic };
+            this.updateUI();
+            UtilityManager.showPresenceToast({ type: 'join', name: username, profile_pic });
+        },
+
+        handleUserLeft({ sid }) {
+            const participant = STATE.participantList[sid];
+            const pic = participant?.profile_pic || null;
+            const name = participant?.username || 'Someone';
+
+            delete STATE.participantList[sid];
+            this.updateUI();
+            UtilityManager.showPresenceToast({ type: 'leave', name, profile_pic: pic });
+        },
+
+        handleUpdateParticipants(data) {
+            data.participants.forEach(p => {
+                STATE.participantList[p.sid] = {
+                    sid: p.sid,
+                    username: p.username,
+                    role: p.role,
+                    profile_pic: p.profile_pic
+                };
+            });
+            this.updateUI();
+        },
+
+        updateUI() {
+            ELEMENTS.participantList.innerHTML = "";
+            const participantsArray = Object.values(STATE.participantList);
+
+            participantsArray.sort((a, b) => {
+                if (a.role === "lecturer") return -1;
+                if (b.role === "lecturer") return 1;
+                return a.username.localeCompare(b.username);
+            });
+
+            ELEMENTS.participantCount.innerText = participantsArray.length;
+
+            participantsArray.forEach(p => {
+                const displayName = p.role === "lecturer"
+                    ? `${p.username} (Lecturer)`
+                    : p.username;
+
+                const avatarHtml = p.profile_pic
+                    ? `<img src="/static/uploads/profile_pictures/${p.profile_pic}" class="participant-avatar-img">`
+                    : `<div class="participant-avatar">${p.username[0].toUpperCase()}</div>`;
+
+                const html = `
+                    <div class="participant-item">
+                        <div class="participant-left">
+                            ${avatarHtml}
+                            <span>${displayName}</span>
+                        </div>
+                    </div>
+                `;
+                ELEMENTS.participantList.innerHTML += html;
+            });
+        }
+    };
+
+    //-----------------------------------------------------------------------------
+    // 8. TAB MANAGER
+    //-----------------------------------------------------------------------------
+    const TabManager = {
+        init() {
+            this.setupEventListeners();
+        },
+
+        setupEventListeners() {
+            document.getElementById("tabChat").addEventListener("click", () => this.switchTab("chat"));
+            document.getElementById("tabParticipants").addEventListener("click", () => this.switchTab("participants"));
+            document.getElementById("tabQuiz").addEventListener("click", () => this.switchTab("quiz"));
+        },
+
+        switchTab(activeTab) {
+            const panels = {
+                chat: document.getElementById("chatPanel"),
+                participants: document.getElementById("participantPanel"),
+                quiz: document.getElementById("quizPanel"),
+                leaderboard: document.getElementById("leaderboardPanel")
+            };
+
+            const tabs = {
+                chat: document.getElementById("tabChat"),
+                participants: document.getElementById("tabParticipants"),
+                quiz: document.getElementById("tabQuiz")
+            };
+
+            // Hide all panels
+            Object.values(panels).forEach(panel => {
+                if (panel) panel.style.display = "none";
+            });
+
+            // Remove active class from all tabs
+            Object.values(tabs).forEach(tab => {
+                if (tab) tab.classList.remove("active");
+            });
+
+            // Show active panel and tab
+            if (panels[activeTab]) panels[activeTab].style.display = "block";
+            if (tabs[activeTab]) tabs[activeTab].classList.add("active");
+        }
+    };
+
+    //-----------------------------------------------------------------------------
+    // 9. FOCUS MANAGER
+    //-----------------------------------------------------------------------------
+    const FocusManager = {
+        init() {
+            this.setupEventListeners();
+            this.setupSocketListeners();
+            this.startIdleTimer();
+            this.startFocusMonitoring();
+        },
+
+        setupEventListeners() {
+            document.addEventListener("visibilitychange", this.handleVisibilityChange.bind(this));
+            ["mousemove", "keydown", "mousedown"].forEach(evt =>
+                document.addEventListener(evt, this.resetIdleTimer.bind(this))
+            );
+
+            window.addEventListener('beforeunload', this.cleanup.bind(this));
+        },
+
+        setupSocketListeners() {
+            STATE.socket.on("focus:sweep:request", this.handleSweepRequest.bind(this));
+            STATE.socket.on("focus-warn", this.handleFocusWarn.bind(this));
+            STATE.socket.on("focus-prompt", this.handleFocusPrompt.bind(this));
+            STATE.socket.on("force-remove", this.handleForceRemove.bind(this));
+            STATE.socket.on("mute-student", this.handleMuteStudent.bind(this));
+            STATE.socket.on("session-ended", this.handleSessionEnded.bind(this));
+        },
+
+        handleVisibilityChange() {
+            if (document.hidden) {
+                this.emitFocusState("tab-hidden");
+                console.warn("Student switched tab");
+            } else {
+                this.emitFocusState("tab-visible");
+                console.log("Student returned to tab");
+                this.resetIdleTimer();
+            }
+        },
+
+        emitFocusState(newState) {
+            if (STATE.currentFocusState !== newState) {
+                STATE.socket.emit("focus-alert", {
+                    room: CONFIG.room,
+                    username: CONFIG.username,
+                    type: newState
+                });
+                STATE.currentFocusState = newState;
+            }
+        },
+
+        resetIdleTimer() {
+            clearTimeout(STATE.idleTimeout);
+            STATE.socket.emit("focus-alert", {
+                room: CONFIG.room,
+                username: CONFIG.username,
+                type: "tab-visible"
+            });
+
+            STATE.idleTimeout = setTimeout(() => {
+                this.emitFocusState("idle");
+                console.warn("Student idle too long");
+            }, CONFIG.idleTimeout);
+        },
+
+        startIdleTimer() {
+            this.resetIdleTimer();
+        },
+
+        startFocusMonitoring() {
+            setInterval(() => {
+                this.sendFocusSnapshot();
+            }, CONFIG.focusSnapInterval);
+        },
+
+        updateCameraStatus(cameraStatus) {
+            fetch('/api/focus-monitor', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    student_id: CONFIG.studentId,
+                    session_code: CONFIG.room,
+                    camera_status: cameraStatus
+                })
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'camera_off') {
+                        this.showCameraOffModal();
+                    }
+                    console.log('Focus status logged:', data);
+                })
+                .catch(error => console.error('Error updating camera status:', error));
+        },
+
+        showCameraOffModal() {
+            const modal = document.getElementById("cameraOffModal");
+            modal.style.display = "block";
+
+            document.getElementById("closeModalBtn").addEventListener("click", () => {
+                modal.style.display = "none";
+            });
+        },
+
+        sendFocusSnapshot() {
+            const video = ELEMENTS.selfVideo;
+            if (!video || video.readyState !== 4) return;
+
+            const canvas = document.createElement("canvas");
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(video, 0, 0);
+
+            const dataURL = canvas.toDataURL("image/jpeg");
+
+            fetch("/api/focus-monitor", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    student_id: CONFIG.studentId,
+                    session_code: CONFIG.room,
+                    image: dataURL
+                })
+            })
+                .then(res => res.json())
+                .then(data => {
+                    console.log("[Focus Monitor] Response:", data);
+                    this.handleFocusResponse(data);
+                })
+                .catch(err => console.error("Focus API error:", err));
+        },
+
+        handleFocusResponse(data) {
+            if (data.level === "warn1" && STATE.warningLevel === 0) {
+                STATE.warningLevel = 1;
+                this.showGentleAlert();
+            } else if (data.level === "warn2" && STATE.warningLevel === 1) {
+                STATE.warningLevel = 2;
+                this.showFocusPrompt();
+            } else if (data.level === "final_warning" && STATE.warningLevel === 2) {
+                this.triggerAutoKick();
+            }
+
+            if (data.level === "focused") {
+                STATE.warningLevel = 0;
+                this.hideGentleAlert();
+                this.hideFocusPrompt();
+            }
+        },
+
+        showGentleAlert() {
+            const alertBox = document.getElementById("gentleAlert");
+            alertBox.style.display = "block";
+            alertBox.style.opacity = "1";
+
+            setTimeout(() => {
+                alertBox.style.opacity = "0";
+                setTimeout(() => alertBox.style.display = "none", 300);
+            }, 10000);
+        },
+
+        hideGentleAlert() {
+            const alertBox = document.getElementById("gentleAlert");
+            alertBox.style.opacity = "0";
+            setTimeout(() => alertBox.style.display = "none", 300);
+        },
+
+        showFocusPrompt() {
+            const modal = document.getElementById("focusPromptModal");
+            modal.style.visibility = "visible";
+            modal.style.opacity = "1";
+
+            this.startGlobalCountdown(60);
+        },
+
+        hideFocusPrompt() {
+            const modal = document.getElementById("focusPromptModal");
+            modal.style.visibility = "hidden";
+            modal.style.opacity = "0";
+
+            this.clearAllFocusTimers();
+        },
+
+        startGlobalCountdown(seconds) {
+            this.clearAllFocusTimers();
+
+            let currentSeconds = seconds;
+            document.getElementById("countdown").textContent = currentSeconds;
+
+            STATE.globalCountdownTimer = setInterval(() => {
+                currentSeconds--;
+                document.getElementById("countdown").textContent = currentSeconds;
+
+                if (currentSeconds <= 0) {
+                    this.clearAllFocusTimers();
+                    this.triggerAutoKick();
+                }
+            }, 1000);
+
+            STATE.globalKickTimeout = setTimeout(() => {
+                this.triggerAutoKick();
+            }, seconds * 1000);
+        },
+
+        clearAllFocusTimers() {
+            if (STATE.globalCountdownTimer) {
+                clearInterval(STATE.globalCountdownTimer);
+                STATE.globalCountdownTimer = null;
+            }
+
+            if (STATE.globalKickTimeout) {
+                clearTimeout(STATE.globalKickTimeout);
+                STATE.globalKickTimeout = null;
+            }
+        },
+
+        handleSweepRequest() {
+            STATE.socket.emit("focus-alert", {
+                room: CONFIG.room,
+                username: CONFIG.username,
+                type: "active"
+            });
+        },
+
+        handleFocusWarn(data) {
+            const message = data.message || "Please refocus on the session.";
+            console.log("[FOCUS WARNING] Received from lecturer:", message);
+
+            this.displayFocusAlert("warning", message);
+            SOUNDS.warning.play().catch(() => { });
+        },
+
+        handleFocusPrompt(data) {
+            const reason = data.reason || "You appear inactive";
+            const seconds = data.seconds || 60;
+
+            console.log("[FOCUS PROMPT] Received from lecturer:", reason, "Timeout:", seconds);
+            this.displayFocusPrompt(reason, seconds);
+        },
+
+        displayFocusAlert(type, message) {
+            document.querySelectorAll('.focus-alert').forEach(alert => alert.remove());
+
+            const alertBox = document.createElement("div");
+            alertBox.className = `focus-alert ${type}`;
+            alertBox.style.cssText = `
+                position: fixed; top: 20px; right: 20px;
+                background: ${type === 'warning' ? '#fff3cd' : '#f8d7da'};
+                border: 1px solid ${type === 'warning' ? '#ffeaa7' : '#f5c6cb'};
+                color: ${type === 'warning' ? '#856404' : '#721c24'};
+                padding: 15px 20px; border-radius: 8px;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+                z-index: 10000; max-width: 300px; font-weight: 500;
+                animation: slideInRight 0.3s ease-out;
+            `;
+
+            alertBox.innerHTML = `
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <i class="fas fa-exclamation-triangle" style="color: #f39c12;"></i>
+                    <div>
+                        <strong>Lecturer Alert</strong>
+                        <p style="margin: 5px 0 0 0; font-size: 14px;">${message}</p>
+                    </div>
+                    <button onclick="this.parentElement.parentElement.remove()" 
+                            style="background: none; border: none; font-size: 18px; cursor: pointer; padding: 0; margin-left: auto;">×</button>
+                </div>
+            `;
+
+            document.body.appendChild(alertBox);
+
+            setTimeout(() => {
+                if (alertBox.parentElement) {
+                    alertBox.style.animation = 'slideOutRight 0.3s ease-in';
+                    setTimeout(() => alertBox.remove(), 300);
+                }
+            }, 8000);
+        },
+
+        displayFocusPrompt(reason, timeoutSec) {
+            this.showFocusPrompt();
+
+            const modal = document.getElementById("focusPromptModal");
+            const container = modal.querySelector(".focusContainer");
+
+            if (container) {
+                const reasonElement = container.querySelector("p");
+                if (reasonElement) reasonElement.textContent = reason;
+            }
+
+            this.startGlobalCountdown(timeoutSec);
+        },
+
+        handleForceRemove() {
+            this.displayFocusAlert("terminated", "You have been removed from the session due to inactivity.");
+            window.location.href = "/student/dashboard";
+        },
+
+        handleMuteStudent() {
+            const audioTrack = STATE.localStream?.getAudioTracks()[0];
+            if (audioTrack) {
+                audioTrack.enabled = false;
+                console.log("Muted by lecturer");
+                WebRTCManager.updateControlButtons();
+            }
+        },
+
+        handleSessionEnded() {
+            alert("Session ended by lecturer.");
+            window.location.href = "/student/dashboard";
+        },
+
+        // Find this method in your FocusManager and replace it:
+        triggerAutoKick() {
+            // Send kick notification to server with rejoin system
+            fetch('/api/session-kick', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    student_id: CONFIG.studentId,
+                    session_code: CONFIG.room,
+                    reason: 'Auto-kicked due to prolonged inactivity'
+                })
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.blocked) {
+                        alert("You have been blocked from this session due to multiple violations and marked absent.");
+                    } else {
+                        alert(`You've been removed due to inactivity. Check your notifications for a rejoin link. Attempts remaining: ${3 - data.attempts}`);
+                    }
+                    window.location.href = "/student/dashboard";
+                })
+                .catch(error => {
+                    console.error('Error handling kick:', error);
+                    alert("You've been removed due to prolonged inactivity.");
+                    window.location.href = "/student/dashboard";
+                });
+        },
+
+        cleanup() {
+            this.clearAllFocusTimers();
+            console.log("[CLEANUP] Focus timers cleared on page unload");
+        }
+    };
+
+    //-----------------------------------------------------------------------------
+    // 10. UTILITY MANAGER
+    //-----------------------------------------------------------------------------
+    const UtilityManager = {
+        init() {
+            this.addStylesheet();
+        },
+
+        showPresenceToast({ type = 'join', name = 'Someone', profile_pic = null }) {
+            const stack = document.getElementById('presenceToastStack');
+            if (!stack) return;
+
+            const el = document.createElement('div');
+            el.className = `presence-toast ${type === 'leave' ? 'leave' : 'join'}`;
+
+            const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            const label = (type === 'leave') ? 'left the session' : 'joined the session';
+
+            const avatarHTML = profile_pic
+                ? `<img class="presence-avatar" src="/static/uploads/profile_pictures/${profile_pic}" alt="">`
+                : `<div class="presence-initial">${(name || '?').charAt(0).toUpperCase()}</div>`;
+
+            el.innerHTML = `
+                ${avatarHTML}
+                <div class="presence-body">
+                    <div><strong>${name}</strong> ${label}</div>
+                    <div class="meta">${time}</div>
+                </div>
+            `;
+
+            stack.appendChild(el);
+            requestAnimationFrame(() => el.classList.add('show'));
+
+            setTimeout(() => {
+                el.classList.remove('show');
+                setTimeout(() => el.remove(), 220);
+            }, 3500);
+        },
+
+        addStylesheet() {
+            const style = document.createElement('style');
+            style.textContent = `
+                @keyframes slideInRight {
+                    from { transform: translateX(100%); opacity: 0; }
+                    to { transform: translateX(0); opacity: 1; }
+                }
+                
+                @keyframes slideOutRight {
+                    from { transform: translateX(0); opacity: 1; }
+                    to { transform: translateX(100%); opacity: 0; }
+                }
+                
+                .focus-alert {
+                    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+                }
+                
+                #focusPromptModal {
+                    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+                    background: rgba(0, 0, 0, 0.5); display: flex;
+                    justify-content: center; align-items: center; z-index: 10001;
+                    visibility: hidden; opacity: 0; transition: all 0.3s ease;
+                }
+                
+                #focusPromptModal .focusContainer {
+                    background: white; padding: 30px; border-radius: 12px;
+                    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+                    max-width: 400px; text-align: center;
+                }
+                
+                #countdown {
+                    font-size: 24px; font-weight: bold; color: #dc3545;
+                }
+            `;
+            document.head.appendChild(style);
+        }
+    };
+
+    //-----------------------------------------------------------------------------
+    // 11. GLOBAL FUNCTIONS (for onclick handlers)
+    //-----------------------------------------------------------------------------
+    window.leaveSession = function () {
+        if (!confirm("Leave the session?")) return;
+        window.location.href = "{{ url_for('student_session') }}";
+    };
+
+    window.acknowledgeFocusPrompt = function () {
+        FocusManager.hideFocusPrompt();
+
+        fetch("/api/focus-monitor/manual-focus", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                student_id: CONFIG.studentId,
+                session_code: CONFIG.room
+            })
+        })
+            .then(res => res.json())
+            .then(data => console.log("[Manual Focus] Response:", data))
+            .catch(error => console.error("[Manual Focus] Error:", error));
+    };
+
+    console.log('[STUDENT SESSION] Code organization complete');
+</script>
+
+{% endblock %}

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Virtual Classroom{% endblock %}</title>
+
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+
+  <!-- Theme CSS -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
+
+  <!-- Main CSS  -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+  <!-- Page specific CSS -->
+  {% if 'dashboard' in request.path %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+  {% elif 'profile' in request.path %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/profile.css') }}">
+  {% elif '/student/courses' in request.path %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/stu_course.css') }}">
+  {% elif '/student/course-details' in request.path %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/stu_course_details.css') }}">
+  {% elif '/student/course-materials' in request.path %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/stu_course_mate.css') }}">
+  {% elif '/student/course-people' in request.path %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/stu_course_pp.css') }}">
+  {% elif '/student/practice' in request.path %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/stu_prac.css') }}">
+  {% elif '/student/session-room' in request.path %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/stu_session_room.css') }}">
+  {% elif '/student/session-lobby' in request.path %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/stu_session_lobby.css') }}">
+  {% elif '/student/session' in request.path %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/stu_session.css') }}">
+  {% elif '/student/quizzes' in request.path %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/stu_quizz.css') }}">
+  {% elif '/lecturer/course-management' in request.path %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/lec_course_manage.css') }}">
+  {% elif '/lecturer/course-details' in request.path %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/lec_course_details.css') }}">
+  {% elif '/lecturer/course-materials' in request.path %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/stu_course_mate.css') }}">
+  {% elif '/lecturer/course-people' in request.path %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/stu_course_pp.css') }}">
+  {% elif '/lecturer/student-management' in request.path %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/lec_stu_manage.css') }}">
+  {% elif '/lecturer/session-room' in request.path %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/stu_session_room.css') }}">
+  {% elif '/lecturer/session' in request.path %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/lec_session.css') }}">
+  {% elif '/lecturer/quiz-management' in request.path %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/lec_quizz.css') }}">
+  {% elif '/lecturer/practice' in request.path %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/lec_prac.css') }}">
+  {% elif '/lecturer/report' in request.path %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/lec_report.css') }}">
+  {% elif '/session/ended' in request.path %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/session_end.css') }}">
+  {% endif %}
+
+</head>
+
+<body>
+  <div class="page-wrapper">
+    <main>
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer>
+      <p style="color: black;">© 2025 Interactive Virtual Classroom. All rights reserved.</p>
+    </footer>
+  </div>
+
+  <!-- SweetAlert2 for session messages -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  {% if session.get('message') %}
+  <script>
+    Swal.fire({
+      icon: '{{ session.get("category", "info") }}',
+      title: '{{ session.get("message") }}',
+      showConfirmButton: false,
+      timer: 2500
+    });
+  </script>
+  {% set _ = session.pop('message') %}
+  {% set _ = session.pop('category') %}
+  {% endif %}
+
+  <script>
+    function confirmLogout(event) {
+      event.preventDefault(); // Prevent immediate navigation
+
+      Swal.fire({
+        title: 'Are you sure you want to logout?',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonColor: '#3085d6',
+        confirmButtonText: 'Yes, logout',
+        cancelButtonText: 'Cancel',
+        reverseButtons: true
+      }).then((result) => {
+        if (result.isConfirmed) {
+          window.location.href = "/logout";
+        }
+      });
+    }
+  </script>
+</body>
+
+</html>

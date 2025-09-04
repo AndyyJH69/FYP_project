@@ -1,0 +1,316 @@
+/* === Reset & Base Styles === */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html, body {
+    height: 100%;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    color: #333;
+    background-image: url('../images/login-bg.svg');
+    background-size: cover;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-attachment: fixed;
+}
+
+a {
+    text-decoration: none;
+    color: #2e65f3;
+}
+
+a:hover {
+    text-decoration: underline;
+}
+
+/* === Page Wrapper === */
+.page-wrapper {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    width: 100%;
+}
+
+main {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* === Footer === */
+footer {
+    text-align: center;
+    padding: 15px;
+    font-size: 14px;
+    color: #666;
+    background: transparent;
+}
+
+/* === Auth Card === */
+.login-container {
+    display: flex;
+    max-width: 900px;
+    width: 95%;
+    margin: 60px auto;
+    border-radius: 20px;
+    overflow: hidden;
+    background: #ffffff;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.12);
+    position: relative;
+    z-index: 2;
+}
+
+/* === Left Illustration === */
+.login-left {
+    flex: 1;
+    background: linear-gradient(to bottom right, #2e65f3, #6fc1ff);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 30px;
+    text-align: center;
+}
+
+.login-left img {
+    width: 300px;
+    margin-bottom: 20px;
+}
+
+.login-left .illustration-text {
+    font-size: 15px;
+    color: #ffffff;
+    line-height: 1.6;
+    max-width: 320px;
+}
+
+/* === Right Form Section === */
+.login-right {
+    flex: 1;
+    padding: 50px 35px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #fff;
+}
+
+/* === Form Box === */
+.login-box {
+    width: 100%;
+    max-width: 400px;
+}
+
+/* === Gradient Header Banner === */
+.login-header {
+    text-align: center;
+    background: #4a00e0;
+    padding: 20px;
+    border-radius: 10px;
+    margin-bottom: 25px;
+    color: white;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.login-header h2 {
+    font-size: 26px;
+    font-weight: 700;
+    margin-bottom: 5px;
+}
+
+.login-header p {
+    font-size: 14px;
+    font-weight: 400;
+    color: #e0e0e0;
+}
+
+/* === Input Fields with Icon === */
+.input-group {
+    position: relative;
+    margin-bottom: 20px;
+}
+
+.input-group input {
+    width: 100%;
+    padding: 12px 12px 12px 42px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    font-size: 14px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.input-group input:focus {
+    border-color: #2e65f3;
+    box-shadow: 0 0 4px rgba(46, 101, 243, 0.3);
+}
+
+.input-group .icon {
+    position: absolute;
+    top: 50%;
+    left: 14px;
+    transform: translateY(-50%);
+    font-size: 15px;
+    color: #2e65f3;
+}
+
+/* === OTP Section === */
+.otp-container {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-bottom: 1rem;
+}
+
+.otp-input {
+    width: 50px;
+    height: 50px;
+    text-align: center;
+    font-size: 1.5rem;
+    border-radius: 8px;
+    border: 2px solid #ddd;
+    background-color: #f9f9f9;
+    outline: none;
+}
+
+.otp-input:focus {
+    border-color: #2575fc;
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+}
+
+/* === Options Section (Remember/Forgot) === */
+.login-options {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    margin-bottom: 20px;
+}
+
+.login-options input[type="checkbox"] {
+    margin-right: 5px;
+}
+
+/* === Submit Button === */
+.login-button {
+    width: 100%;
+    padding: 12px;
+    background: #4a00e0;
+    color: #fff;
+    font-size: 16px;
+    font-weight: 600;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.login-button:hover {
+    background:linear-gradient(to right, #6a11cb, #2575fc);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba(0, 85, 255, 0.25);
+}
+
+/* === Link Section (below form) === */
+.register-link,
+.switch {
+    margin-top: 25px;
+    font-size: 14px;
+    text-align: center;
+    color: #444;
+}
+
+.register-link a,
+.switch a {
+    color: #2e65f3;
+    font-weight: 600;
+}
+
+/* === Timer Section === */
+.timer {
+    font-size: 1rem;
+    color: #333;
+    margin-top: 10px;
+}
+
+/* === Form Styles for OTP Verification === */
+.otp-container {
+    margin-bottom: 20px;
+}
+
+.otp-input {
+    font-size: 1.5rem;
+    border: 2px solid #ccc;
+    border-radius: 8px;
+    padding: 12px;
+    text-align: center;
+    margin-right: 10px;
+    background-color: #f9f9f9;
+}
+
+/* === Timer Styles === */
+.timer {
+    font-size: 1rem;
+    color: #ffffff;
+    margin-top: 10px;
+}
+
+.swal2-container {
+  z-index: 9999 !important;
+}
+
+.notification-btn {
+    position: relative;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 12px;
+    border-radius: 50%;
+    transition: all 0.3s ease;
+    color: #6b7280;
+    font-size: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.notification-btn:hover {
+    background-color: #f3f4f6;
+    color: #374151;
+    transform: translateY(-1px);
+}
+
+.notification-btn:active {
+    transform: translateY(0);
+    background-color: #e5e7eb;
+}
+
+/* Notification Count Badge */
+.notification-count {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: #ef4444;
+    color: white;
+    border-radius: 50%;
+    min-width: 18px;
+    height: 18px;
+    font-size: 12px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid white;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    animation: pulse 2s infinite;
+}
+
+/* Hide badge when empty */
+.notification-count:empty {
+    display: none;
+}

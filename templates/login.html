@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Login{% endblock %}
+
+{% block content %}
+<div class="login-container">
+  <div class="login-left">
+    <img src="{{ url_for('static', filename='images/login.svg') }}" alt="Login Illustration">
+  </div>
+  <div class="login-right">
+    <div class="login-box">
+      <div class="login-header">
+        <h2>Welcome Back</h2>
+        <p>Interactive Virtual Classroom</p>
+      </div>
+      <form method="POST" action="/login">
+        <div class="input-group">
+          <i class="fas fa-envelope icon"></i>
+          <input type="email" name="email" placeholder="Email Address" required>
+        </div>
+
+        <div class="input-group password-group">
+          <i class="fas fa-lock icon"></i>
+          <input type="password" id="password" name="password" placeholder="Password" required>
+          <i class="fas fa-eye-slash password-toggle" id="togglePassword" onclick="togglePasswordVisibility()"></i>
+        </div>
+
+        <div class="login-options" style="margin-left: 270px;">
+          <a href="/forget-password">Forgot Password?</a>
+        </div>
+
+        <button type="submit" class="login-button">
+          <i class="fas fa-sign-in-alt"></i> &nbsp; Login
+        </button>
+      </form>
+
+      <p class="register-link">
+        Don't have an account? <a href="/register">Register as a Student</a>
+      </p>
+    </div>
+  </div>
+</div>
+
+<style>
+  .password-group {
+    position: relative;
+  }
+
+  .password-toggle {
+    position: absolute;
+    right: 15px;
+    top: 50%;
+    transform: translateY(-50%);
+    cursor: pointer;
+    color: #666;
+    transition: color 0.3s ease;
+    z-index: 10;
+  }
+
+  .password-toggle:hover {
+    color: #333;
+  }
+
+  /* Ensure the password input has enough padding to not overlap with the toggle icon */
+  .password-group input[type="password"],
+  .password-group input[type="text"] {
+    padding-right: 45px;
+  }
+</style>
+
+<script>
+  function togglePasswordVisibility() {
+    const passwordInput = document.getElementById('password');
+    const toggleIcon = document.getElementById('togglePassword');
+
+    if (passwordInput.type === 'password') {
+      passwordInput.type = 'text';
+      toggleIcon.classList.remove('fa-eye-slash');
+      toggleIcon.classList.add('fa-eye');
+    } else {
+      passwordInput.type = 'password';
+      toggleIcon.classList.remove('fa-eye');
+      toggleIcon.classList.add('fa-eye-slash');
+    }
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,1567 @@
+{% extends "base.html" %}
+{% block title %}Reports - Lecturer{% endblock %}
+
+{% block content %}
+<!-- Top Header -->
+<header class="top-header">
+  <div class="search-container">
+    <i class="fas fa-search search-icon"></i>
+    <input type="text" class="search-input" placeholder="Search ..." id="reportSearch">
+  </div>
+
+  <div class="user-section">
+    <button class="notification-btn">
+      <i class="fas fa-bell"></i>
+    </button>
+
+    <div class="user-profile">
+      <div class="user-avatar">
+        {% if current_user.profile_pic %}
+        <img src="{{ url_for('static', filename='/uploads/profile_pictures/' + current_user.profile_pic) }}"
+          alt="Profile Picture">
+        {% else %}
+        {{ current_user.username[0].upper() if current_user and current_user.username else 'X' }}
+        {% endif %}
+      </div>
+      <div class="user-info">
+        <h4>{{ current_user.username if current_user else 'Dr. Johnson' }}</h4>
+        <p>Senior Lecturer</p>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="dashboard-wrapper">
+  <!-- Lecturer Sidebar Navigation -->
+  <aside class="sidebar">
+    <div class="logo-section">
+      <div class="logo-icon">
+        <i class="fas fa-chalkboard-teacher"></i>
+      </div>
+    </div>
+
+    <nav class="nav-menu">
+      <a href="/lecturer/dashboard" class="nav-link">
+        <i class="fas fa-home"></i>
+        Dashboard
+      </a>
+      <a href="/lecturer/course-management" class="nav-link">
+        <i class="fas fa-book"></i>
+        Course Management
+      </a>
+      <a href="/lecturer/student-management" class="nav-link">
+        <i class="fas fa-users"></i>
+        Student Management
+      </a>
+      <a href="/lecturer/session" class="nav-link">
+        <i class="fas fa-video"></i>
+        Live Sessions
+      </a>
+      <a href="/lecturer/quiz-management" class="nav-link">
+        <i class="fas fa-question-circle"></i>
+        Quiz Management
+      </a>
+      <a href="/lecturer/practice" class="nav-link">
+        <i class="fas fa-dumbbell"></i>
+        Question Bank
+      </a>
+      <a href="/lecturer/report" class="nav-link active">
+        <i class="fas fa-chart-line"></i>
+        Reports
+      </a>
+      <a href="/lecturer/profile" class="nav-link">
+        <i class="fas fa-user"></i>
+        Profile
+      </a>
+      <a href="#" class="nav-link" onclick="confirmLogout(event)">
+        <i class="fas fa-sign-out-alt"></i>
+        Logout
+      </a>
+    </nav>
+  </aside>
+
+  <!-- Main Content Area -->
+  <div class="main-area">
+    <!-- Page Header -->
+    <div class="page-header">
+      <div class="header-content">
+        <h1 class="page-title">Reports</h1>
+        <p class="page-subtitle">Monitor student performance, engagement, and course analytics</p>
+      </div>
+    </div>
+
+    <!-- Report Filters -->
+    <div class="report-filters">
+      <div class="filter-section">
+        <div class="filter-tabs">
+          <button class="filter-tab active" data-filter="attendance">Attendance</button>
+          <button class="filter-tab" data-filter="engagement">Engagement</button>
+          <button class="filter-tab" data-filter="focus">Focus Tracking</button>
+        </div>
+
+        <div class="filter-controls">
+          <select class="filter-select" id="courseFilter" aria-label="Select course">
+            <option value="all" selected>All Courses</option>
+          </select>
+
+          <select class="filter-select" id="timeFilter" aria-label="Select time range">
+            <option value="week">This Week</option>
+            <option value="month" selected>This Month</option>
+            <option value="semester">This Semester</option>
+          </select>
+
+          <button class="btn btn-outline" type="button" onclick="refreshData()">
+            <i class="fas fa-sync-alt" aria-hidden="true"></i>
+            Refresh
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Attendance Section -->
+    <div class="report-section" id="attendance-content" style="display:block;">
+      <div class="section-header">
+        <h3>Attendance Reports</h3>
+        <button class="btn btn-secondary" onclick="generateAttendanceReport()">
+          <i class="fas fa-file-export"></i>
+          Export Attendance Data
+        </button>
+      </div>
+
+      <!-- Student Attendance Table -->
+      <div class="table-container">
+        <div class="table-header">
+          <h4>Student Attendance Details</h4>
+          <div class="table-controls">
+            <input type="text" class="search-input" placeholder="Search student ID / name..." id="attendanceSearch">
+            <select class="filter-select" id="attendanceStatusFilter">
+              <option value="all">All Students</option>
+              <option value="present">Present</option>
+              <option value="absent">Absent</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Student ID</th>
+                <th>Student Name</th>
+                <th>Session ID</th>
+                <th>Session Course</th>
+                <th>Present (min)</th>
+                <th>Idle (min)</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Engagement Section -->
+    <div class="report-section" id="engagement-content">
+      <div class="section-header">
+        <h3>Engagement Reports</h3>
+        <button class="btn btn-secondary" onclick="generateEngagementReport()">
+          <i class="fas fa-file-export"></i>
+          Export Engagement Data
+        </button>
+      </div>
+
+      <div class="engagement-charts">
+        <div class="chart-card">
+          <div class="chart-header">
+            <h3>Engagement by Activity Type</h3>
+          </div>
+          <div class="chart-body">
+            <canvas id="engagementActivityChart" height="250"></canvas>
+          </div>
+        </div>
+      </div>
+
+
+      <!-- Engagement Table -->
+      <div class="table-container" id="engagement-table-card" style="margin-top:16px;">
+        <div class="table-header">
+          <h4>Participant Activity Details</h4>
+          <div class="table-controls">
+            <input type="text" class="search-input" placeholder="Search student ID / name..." id="engagementSearch">
+          </div>
+        </div>
+
+        <div class="table-wrapper" style="overflow:auto;">
+          <table id="engagementActivityTable" class="data-table">
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>Chat Msgs</th>
+                <th>Quiz Attempts</th>
+                <th>Correct %</th>
+                <th>Hands Raised</th>
+                <th>Emojis</th>
+                <th>Participation Score</th>
+                <th>Last Active</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+            <tfoot>
+              <tr>
+                <th>Totals</th>
+                <th id="t-chat">0</th>
+                <th id="t-quiz">0</th>
+                <th id="t-correct">—</th>
+                <th id="t-hands">0</th>
+                <th id="t-emojis">0</th>
+                <th id="t-score">—</th>
+                <th>—</th>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Focus Tracking Section -->
+    <div class="report-section" id="focus-content">
+      <div class="section-header">
+        <h3>Focus Tracking </h3>
+        <button class="btn btn-secondary" onclick="generateFocusReport()">
+          <i class="fas fa-file-export"></i>
+          Export Focus Data
+        </button>
+      </div>
+
+      <div class="focus-overview">
+        <div class="focus-charts">
+          <div class="chart-card">
+            <div class="chart-header">
+              <h3>Focus Patterns by Hour</h3>
+            </div>
+            <div class="chart-body">
+              <canvas id="focusPatternChart" height="250"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Focus Incidents Table -->
+      <div class="table-container" id="focus-incidents-card" style="margin-top:16px;">
+        <div class="table-header">
+          <h4>Recent Focus Incidents</h4>
+          <div class="table-controls">
+            <input type="text" class="search-input" placeholder="Search student ID / name..." id="focusSearch">
+          </div>
+        </div>
+
+        <div class="table-wrapper">
+          <table class="data-table" id="focusIncidentsTable">
+            <thead>
+              <tr>
+                <th>Student ID</th>
+                <th>Student Name</th>
+                <th>Focus (%)</th>
+                <th>Not Focused (%)</th>
+                <th>Reminders</th>
+                <th>Manual Override</th>
+                <th>Final Warnings</th>
+              </tr>
+            </thead>
+            <tbody id="focus-incidents-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Attendance Detail Modal -->
+<div id="attendanceDetailModal" class="att-modal" style="display:none;">
+  <div class="att-modal__content">
+    <button class="att-modal__close" onclick="closeAttendanceDetail()" aria-label="Close">&times;</button>
+    <h3 class="att-modal__title">Attendance Detail</h3>
+
+    <div id="attendanceDetailBody" class="att-modal__body">
+      Loading details...
+    </div>
+  </div>
+</div>
+
+<div id="studentFocusModal" class="att-modal" style="display:none;">
+  <div class="att-modal__content" style="max-width:1200px; max-height:90vh; overflow-y:auto;">
+    <button class="att-modal__close" onclick="closeStudentFocusModal()" aria-label="Close">&times;</button>
+    <h3 class="att-modal__title" id="studentFocusTitle">Student Focus Pattern</h3>
+
+    <div class="att-modal__body">
+      <!-- Summary Cards -->
+      <div class="focus-summary-cards"
+        style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px; margin-bottom:24px;">
+        <div class="summary-card"
+          style="background:#f0fdf4; padding:16px; border-radius:8px; border-left:4px solid #10b981;">
+          <h4 style="margin:0 0 8px 0; color:#374151; font-size:14px;">FOCUS RATE</h4>
+          <div id="focusRate" style="font-size:24px; font-weight:bold; color:#10b981;">0%</div>
+        </div>
+        <div class="summary-card"
+          style="background:#fef2f2; padding:16px; border-radius:8px; border-left:4px solid #ef4444;">
+          <h4 style="margin:0 0 8px 0; color:#374151; font-size:14px;">NOT FOCUSED</h4>
+          <div id="notFocusedRate" style="font-size:24px; font-weight:bold; color:#ef4444;">0%</div>
+        </div>
+        <div class="summary-card"
+          style="background:#fffbeb; padding:16px; border-radius:8px; border-left:4px solid #f59e0b;">
+          <h4 style="margin:0 0 8px 0; color:#374151; font-size:14px;">FLAGGED EVENTS</h4>
+          <div id="flaggedEvents" style="font-size:24px; font-weight:bold; color:#f59e0b;">0</div>
+        </div>
+        <div class="summary-card"
+          style="background:#f0f9ff; padding:16px; border-radius:8px; border-left:4px solid #6366f1;">
+          <h4 style="margin:0 0 8px 0; color:#374151; font-size:14px;">MAX CONSECUTIVE</h4>
+          <div id="maxConsecutive" style="font-size:24px; font-weight:bold; color:#6366f1;">0</div>
+        </div>
+      </div>
+
+      <!-- Tabs for different views -->
+      <div class="focus-tabs" style="border-bottom:1px solid #e5e7eb; margin-bottom:20px;">
+        <button class="focus-tab-btn active" data-tab="chart"
+          style="padding:10px 20px; border:none; background:none; cursor:pointer; border-bottom:2px solid #3b82f6; color:#3b82f6; font-weight:500;">
+          Focus Chart
+        </button>
+        <button class="focus-tab-btn" data-tab="timeline"
+          style="padding:10px 20px; border:none; background:none; cursor:pointer; border-bottom:2px solid transparent; color:#6b7280;">
+          Timeline
+        </button>
+        <button class="focus-tab-btn" data-tab="events"
+          style="padding:10px 20px; border:none; background:none; cursor:pointer; border-bottom:2px solid transparent; color:#6b7280;">
+          Flagged Events
+        </button>
+        <button class="focus-tab-btn" data-tab="snapshots"
+          style="padding:10px 20px; border:none; background:none; cursor:pointer; border-bottom:2px solid transparent; color:#6b7280;">
+          Snapshots
+        </button>
+      </div>
+
+      <!-- Chart Tab -->
+      <div id="chartTab" class="focus-tab-content" style="display:block;">
+        <div class="chart-container" style="height:300px; position:relative; width:100%; overflow:hidden;">
+          <canvas id="studentFocusChart" width="800" height="300"></canvas>
+        </div>
+        <div id="studentFocusMeta" style="margin-top:10px; color:#6b7280; text-align:center;"></div>
+      </div>
+
+      <!-- Timeline Tab -->
+      <div id="timelineTab" class="focus-tab-content" style="display:none;">
+        <div class="timeline-container"
+          style="max-height:400px; overflow-y:auto; border:1px solid #e5e7eb; border-radius:8px;">
+          <div id="focusTimeline" style="padding:20px;">
+            Loading timeline...
+          </div>
+        </div>
+      </div>
+
+      <!-- Flagged Events Tab -->
+      <div id="eventsTab" class="focus-tab-content" style="display:none;">
+        <div class="events-container"
+          style="max-height:400px; overflow-y:auto; border:1px solid #e5e7eb; border-radius:8px;">
+          <div id="flaggedEventsList" style="padding:20px;">
+            Loading events...
+          </div>
+        </div>
+      </div>
+
+      <!-- Snapshots Tab -->
+      <div id="snapshotsTab" class="focus-tab-content" style="display:none;">
+        <div class="snapshots-container"
+          style="max-height:400px; overflow-y:auto; border:1px solid #e5e7eb; border-radius:8px;">
+          <div id="snapshotsList"
+            style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px; padding:20px;">
+            Loading snapshots...
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  let engagementChart;
+  let studentFocusChartInstance = null;
+
+  function formatDate(dt) {
+    if (!dt) return "-";
+    let raw = dt && dt.$date ? dt.$date : dt;
+    let d = null;
+
+    if (typeof raw === "number") {
+      d = new Date(raw);
+    } else if (raw instanceof Date) {
+      d = raw;
+    } else if (typeof raw === "string") {
+      const hasTZ = /Z|[+\-]\d{2}:\d{2}$/.test(raw);
+      d = new Date(hasTZ ? raw : (raw + "Z"));
+    }
+
+    if (!(d instanceof Date) || Number.isNaN(d.getTime())) return "-";
+
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    }).formatToParts(d);
+
+    const get = (t) => (parts.find(p => p.type === t) || {}).value || "";
+    const day = get("day");
+    const month = get("month");
+    const year = get("year");
+    const hour = get("hour");
+    const minute = get("minute");
+    const period = get("dayPeriod");
+
+    return `${day} ${month} ${year}, ${hour}:${minute}${period ? " " + period : ""}`;
+  }
+
+  // ===== Initial bindings =====
+  document.addEventListener("DOMContentLoaded", async () => {
+    bindTabs?.();
+    await loadClassOptions();
+
+    const courseCode = document.getElementById("courseFilter")?.value || "all";
+    console.log("Selected courseCode:", courseCode);
+    refreshData();
+    bindSearch();
+
+    document.getElementById("courseFilter")?.addEventListener("change", async () => {
+      const selectedCourse = document.getElementById("courseFilter").value;
+      console.log("New selected courseCode:", selectedCourse);
+      refreshData();
+    });
+
+    document.getElementById("timeFilter")?.addEventListener("change", refreshData);
+    document.getElementById("attendanceStatusFilter")?.addEventListener("change", refreshData);
+  });
+
+  function bindTabs() {
+    document.querySelectorAll(".filter-tab").forEach(tab => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".report-section").forEach(sec => sec.style.display = "none");
+        document.querySelectorAll(".filter-tab").forEach(t => t.classList.remove("active"));
+        tab.classList.add("active");
+        const target = tab.dataset.filter + "-content";
+        document.getElementById(target).style.display = "block";
+      });
+
+      if (tab.dataset.filter === "engagement") {
+        const classCode = document.getElementById("courseFilter")?.value || "all";
+        const timeRange = document.getElementById("timeFilter")?.value || "month";
+        loadEngagementData(classCode, timeRange);
+      }
+    });
+  }
+
+  function bindSearch() {
+    const attendanceSearch = document.getElementById("attendanceSearch");
+    if (attendanceSearch) {
+      attendanceSearch.addEventListener("input", filterAttendanceTable);
+    }
+    document.getElementById("attendanceStatusFilter")?.addEventListener("change", filterAttendanceTable);
+    document.getElementById("focusSessionFilter")?.addEventListener("change", refreshData);
+  }
+
+  // ===== Load class codes into #courseFilter =====
+  async function loadClassOptions() {
+    try {
+      const res = await fetch("/api/reports/class-codes");
+      const data = await res.json();
+      const select = document.getElementById("courseFilter");
+      if (!select) return;
+
+      select.innerHTML = "";
+      const oAll = document.createElement("option");
+      oAll.value = "all";
+      oAll.textContent = "All Courses";
+      select.appendChild(oAll);
+
+      (data.options || []).forEach(opt => {
+        const o = document.createElement("option");
+        o.value = opt.value;       // classCode
+        o.textContent = opt.label; // "Course Title (classCode)"
+        select.appendChild(o);
+      });
+    } catch (err) {
+      console.error("Error loading class codes:", err);
+    }
+  }
+
+  // ===== Load attendance data =====
+  async function loadAttendanceData(classCode, timeRange = "month", status = "all") {
+    try {
+      const effectiveCode = classCode || document.getElementById("courseFilter")?.value || "all";
+      const params = new URLSearchParams({ timeRange });
+      if (status && status !== "all") params.set("status", status);
+
+      renderAttendanceTable({ loading: true });
+      const res = await fetch(`/api/reports/attendance/${encodeURIComponent(effectiveCode)}?` + params.toString());
+      const data = await res.json();
+      renderAttendanceTable({ rows: (data && data.rows) || [] });
+    } catch (err) {
+      console.error("Error loading attendance:", err);
+      renderAttendanceTable({ rows: [] });
+    }
+  }
+
+  // ===== Refresh button handler =====
+  function refreshData() {
+    const classCode = document.getElementById("courseFilter")?.value || "all";
+    const timeRange = document.getElementById("timeFilter")?.value || "month";
+    const status = document.getElementById("attendanceStatusFilter")?.value || "all";
+
+    console.log("Refreshing data with:", { classCode, timeRange, status });
+
+    // Load data for all tabs
+    loadAttendanceData(classCode, timeRange, status);
+    loadEngagementData(classCode, timeRange);
+    loadFocusIncidentsTable(classCode, timeRange);
+    loadFocusPatternChart(classCode, timeRange); // Make sure this is called
+  }
+
+  // ===== Render attendance table =====
+  function renderAttendanceTable(data) {
+    const tbody = document.querySelector("#attendance-content tbody");
+    if (!tbody) return;
+
+    // Loading state
+    if (data && data.loading) {
+      tbody.innerHTML = `
+        <tr><td colspan="8" style="text-align:center; color:#6b7280;">
+          Loading attendance data...
+        </td></tr>`;
+      return;
+    }
+
+    const rows = (data && data.rows) ? data.rows : [];
+    if (!rows.length) {
+      tbody.innerHTML = `
+        <tr><td colspan="8" style="text-align:center; color:#6b7280;">
+          No attendance records found for the selected filters.
+        </td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = "";
+    rows.forEach(r => {
+      const total = Number.isFinite(r.totalDurationMin) ? r.totalDurationMin : 0;
+      const idle = Number.isFinite(r.idleMin) ? r.idleMin : 0;
+
+      // Category for your filter (kept same logic)
+      let percent = 0;
+      if (total + idle > 0) percent = (total / (total + idle)) * 100;
+      let category = "Needs Attention";
+      if (percent >= 90) category = "Excellent";
+      else if (percent >= 80) category = "Good";
+
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${r.studentID ?? "-"}</td>
+        <td>${r.studentName ?? "-"}</td>
+        <td>${r.sessionID ?? "-"}</td>
+        <td>${r.sessionCourse ?? "-"}</td>
+        <td>${total}</td>
+        <td>${idle}</td>
+        <td>${r.status ?? "-"}</td>
+        <td>
+          <button class="btn btn-sm" onclick="viewAttendanceDetail('${r.studentID ?? ""}','${r.sessionID ?? ""}')">View</button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  // ===== Search + filter (kept your function name) =====
+  function filterAttendanceTable() {
+    const searchVal = document.getElementById("attendanceSearch")?.value.toLowerCase() || "";
+    const filterVal = document.getElementById("attendanceStatusFilter")?.value || "all";
+    const rows = document.querySelectorAll("#attendance-content tbody tr");
+
+    rows.forEach(row => {
+      const id = row.cells[0]?.textContent.toLowerCase() || "";
+      const name = row.cells[1]?.textContent.toLowerCase() || "";
+      const status = row.cells[6]?.textContent.toLowerCase() || "";
+
+      const matchesSearch = !searchVal || id.includes(searchVal) || name.includes(searchVal);
+      const matchesFilter =
+        filterVal === "all" ||
+        (filterVal === "present" && status.includes("present")) ||
+        (filterVal === "absent" && status.includes("absent"));
+
+      row.style.display = (matchesSearch && matchesFilter) ? "" : "none";
+    });
+  }
+
+  // ===== Export =====
+  function generateAttendanceReport() {
+    const rows = [...document.querySelectorAll("#attendance-content tbody tr")].filter(r => r.style.display !== "none");
+    if (!rows.length) return alert("No data to export.");
+
+    let csv = "Student ID,Name,Session ID,Course,Total,Idle,Status\n";
+    rows.forEach(r => {
+      csv += [...r.cells].slice(0, 7).map(c => `"${c.textContent}"`).join(",") + "\n";
+    });
+
+    const blob = new Blob([csv], { type: "text/csv" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "attendance_report.csv";
+    link.click();
+  }
+
+  // ===== Placeholder handlers you referenced =====
+  function exportReports() {
+  }
+
+  function openCustomReportModal() {
+    document.getElementById("customReportModal")?.classList.add("open");
+  }
+  function closeCustomReportModal() {
+    document.getElementById("customReportModal")?.classList.remove("open");
+  }
+  function generateCustomReport() {
+    alert("Generating custom report…");
+  }
+
+  // ===== Attendance Detail =====
+  async function viewAttendanceDetail(studentId, sessionOrClassCode) {
+    const modal = document.getElementById("attendanceDetailModal");
+    const body = document.getElementById("attendanceDetailBody");
+    modal.style.display = "flex";
+    body.innerHTML = "Loading details...";
+
+    try {
+      const res = await fetch(`/api/reports/attendance/detail?student=${encodeURIComponent(studentId)}&session=${encodeURIComponent(sessionOrClassCode)}`);
+      const data = await res.json();
+      if (data.error) {
+        body.innerHTML = `<p style="color:#DC2626">Record not found</p>`;
+        return;
+      }
+
+      // helpers for $date or ISO string
+      const toISO = (v) => (v && v.$date) ? v.$date : v;
+      const join = formatDate(toISO(data.joinTime));
+      const leave = formatDate(toISO(data.leaveTime));
+      const total = Number.isFinite(data.totalDuration) ? data.totalDuration : 0;
+      const idle = Number.isFinite(data.idleTime) ? data.idleTime : 0;
+      const st = (data.status || "-").toLowerCase();
+      const badgeCls = st === "present" ? "badge badge--present" :
+        st === "absent" ? "badge badge--absent" : "badge";
+
+      const staysRows = (data.stays || []).map(s => {
+        const sin = formatDate(toISO(s.in));
+        const sout = formatDate(toISO(s.out));
+        return `<tr><td>${sin}</td><td>${sout}</td></tr>`;
+      }).join("");
+
+      body.innerHTML = `
+    <dl class="att-kv">
+      <dt>Student ID</dt><dd>${data.studentID || "-"}</dd>
+      <dt>Session (Class Code)</dt><dd>${data.sessionID || "-"}</dd>
+      <dt>Join Time</dt><dd>${join}</dd>
+      <dt>Leave Time</dt><dd>${leave}</dd>
+      <dt>Total Duration</dt><dd>${total} mins</dd>
+      <dt>Idle Time</dt><dd>${idle} mins</dd>
+      <dt>Status</dt><dd><span class="${badgeCls}">${data.status || "-"}</span></dd>
+      <dt>Closed</dt><dd>${data.closed ? "Yes" : "No"}</dd>
+    </dl>
+
+    <h4 style="margin:10px 0 6px; font-size:16px; color:#111827;">Stays</h4>
+    ${staysRows
+          ? `<table class="att-stays"><thead><tr><th>In</th><th>Out</th></tr></thead><tbody>${staysRows}</tbody></table>`
+          : `<p style="color:#6B7280; margin:6px 0;">No stay records</p>`
+        }
+    `;
+    } catch (err) {
+      console.error("detail fetch error:", err);
+      body.innerHTML = `<p style="color:#DC2626">Error loading details.</p>`;
+    }
+  }
+
+  function closeAttendanceDetail() {
+    document.getElementById("attendanceDetailModal").style.display = "none";
+  }
+
+  // ===== Load engagement data from backend =====
+  async function loadEngagementData(classOrCourse = "all", timeRange = "month") {
+    try {
+      const params = new URLSearchParams({
+        course_id: classOrCourse,  // or class_code if you’re filtering by class
+        timeRange
+      });
+
+      // show loading state (optional)
+      renderEngagementChart({ loading: true });
+
+      const res = await fetch(`/api/engagement/activities?` + params.toString());
+      const data = await res.json();
+
+      // chart
+      renderEngagementChart(data);
+
+      // table
+      renderEngagementTable({
+        rows: data.participants || [],
+        totals: (data.chart && data.chart.values) || {}
+      });
+    } catch (e) {
+      console.error("Engagement load failed:", e);
+      renderEngagementChart({}); // render with zeros
+      renderEngagementTable({ rows: [] });
+    }
+  }
+
+  // ===== Render Chart =====
+  function renderEngagementChart(input = {}) {
+    const canvas = document.getElementById("engagementActivityChart");
+    if (!canvas) return;
+
+    // destroy previous chart if exists
+    if (engagementChart) {
+      engagementChart.destroy();
+      engagementChart = null;
+    }
+
+    // loading placeholder
+    if (input.loading) return;
+
+    // Accept either:
+    //  - input.totals = {...}
+    //  - input.chart.values = {...}  (raw API payload)
+    const valsRaw =
+      (input && input.totals) ||
+      (input && input.chart && input.chart.values) ||
+      {};
+
+    // Normalize keys so we always have the 4 numbers
+    const totals = {
+      chatMessages: Number(valsRaw.chatMessages ?? valsRaw.chat ?? 0),
+      quizAttempts: Number(valsRaw.quizAttempts ?? valsRaw.quiz ?? 0),
+      handsRaised: Number(valsRaw.handsRaised ?? valsRaw.hand ?? 0),
+      emojisSent: Number(valsRaw.emojisSent ?? valsRaw.emoji ?? 0),
+    };
+
+    const labels = ["Chat", "Quiz", "Raise Hand", "Emoji"];
+    const dataset = [
+      totals.chatMessages,
+      totals.quizAttempts,
+      totals.handsRaised,
+      totals.emojisSent
+    ];
+
+    // Chart.js accepts a canvas element or a 2D context; element is fine.
+    engagementChart = new Chart(canvas, {
+      type: "bar",
+      data: {
+        labels,
+        datasets: [{
+          label: "Total Activities",
+          data: dataset
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: { enabled: true }
+        },
+        scales: {
+          x: { ticks: { maxRotation: 0, minRotation: 0 } },
+          y: {
+            beginAtZero: true,
+            ticks: {
+              // whole-number ticks for counts
+              callback: (v) => Number.isInteger(v) ? v : ""
+            }
+          }
+        }
+      }
+    });
+  }
+
+  function renderEngagementTable({ loading = false, rows = [], totals = null } = {}) {
+    const tableBody = document.querySelector("#engagementActivityTable tbody");
+    const tChat = document.getElementById("t-chat");
+    const tQuiz = document.getElementById("t-quiz");
+    const tHands = document.getElementById("t-hands");
+    const tEmojis = document.getElementById("t-emojis");
+    const tCorrect = document.getElementById("t-correct");
+    const tScore = document.getElementById("t-score");
+    if (!tableBody) return;
+
+    if (loading) {
+      tableBody.innerHTML = `
+      <tr><td colspan="8" style="text-align:center; color:#6b7280;">
+        Loading engagement data...
+      </td></tr>`;
+      if (tChat) tChat.textContent = "0";
+      if (tQuiz) tQuiz.textContent = "0";
+      if (tHands) tHands.textContent = "0";
+      if (tEmojis) tEmojis.textContent = "0";
+      if (tCorrect) tCorrect.textContent = "—";
+      if (tScore) tScore.textContent = "—";
+      return;
+    }
+
+    if (!rows.length) {
+      tableBody.innerHTML = `
+      <tr><td colspan="8" style="text-align:center; color:#6b7280;">
+        No engagement data found for the selected filters.
+      </td></tr>`;
+    } else {
+      tableBody.innerHTML = "";
+
+      // CHANGED: track correct answers and total answers (not attempts)
+      let totalCorrectAnswers = 0;   // <—
+      let totalAnswers = 0;          // <—
+      let scoreAccumulator = 0;
+
+      rows.forEach(r => {
+        // CHANGED: per-row % uses answer counts if present
+        const ansOk = Number(r.quizCorrectCount ?? 0);        // <—
+        const ansAll = Number(r.quizAnswerCount ?? 0);        // <—
+        const quizPct = ansAll ? (ansOk / ansAll) * 100
+          : (Number.isFinite(r.quizCorrectRate) ? (r.quizCorrectRate * 100) : 0);
+
+        totalCorrectAnswers += ansOk; // <—
+        totalAnswers += ansAll; // <—
+        scoreAccumulator += Number.isFinite(r.participationScore) ? r.participationScore : 0;
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+        <td>${r.studentName || r.studentID || "-"}</td>
+        <td>${r.chatMessages ?? 0}</td>
+        <td>${r.quizAttempts ?? 0}</td>
+        <td>${quizPct.toFixed(0)}%</td>
+        <td>${r.handsRaised ?? 0}</td>
+        <td>${r.emojisSent ?? 0}</td>
+        <td>${Number.isFinite(r.participationScore) ? r.participationScore.toFixed(1) : "0.0"}</td>
+        <td>${formatDate(r.lastActive)}</td>
+      `;
+        tableBody.appendChild(tr);
+      });
+
+      // Footer totals (server totals + derived overall correct %)
+      if (tChat) tChat.textContent = (totals?.chatMessages ?? 0);
+      if (tQuiz) tQuiz.textContent = (totals?.quizAttempts ?? 0);
+      if (tHands) tHands.textContent = (totals?.handsRaised ?? 0);
+      if (tEmojis) tEmojis.textContent = (totals?.emojisSent ?? 0);
+
+      // CHANGED: overall Correct % uses sum(correct answers) / sum(total answers)
+      if (tCorrect) {
+        const overallRate = totalAnswers ? (totalCorrectAnswers / totalAnswers) * 100 : 0; // <—
+        tCorrect.textContent = `${overallRate.toFixed(0)}%`;
+      }
+
+      if (tScore) {
+        const avgScore = rows.length ? (scoreAccumulator / rows.length) : 0;
+        tScore.textContent = avgScore ? avgScore.toFixed(1) : "—";
+      }
+    }
+  }
+
+  // ===== Search in engagement table =====
+  function bindEngagementSearch() {
+    const input = document.getElementById("engagementSearch");
+    if (!input) return;
+
+    input.removeEventListener("input", _engSearchHandler); // avoid duplicates
+    input.addEventListener("input", _engSearchHandler);
+  }
+
+  function _engSearchHandler(e) {
+    const q = (e.target.value || "").toLowerCase();
+    const rows = document.querySelectorAll("#engagementActivityTable tbody tr");
+    rows.forEach(tr => {
+      const name = (tr.cells[0]?.textContent || "").toLowerCase();
+      tr.style.display = !q || name.includes(q) ? "" : "none";
+    });
+  }
+
+  // ===== Export engagement table =====
+  function generateEngagementReport() {
+    const table = document.getElementById("engagementActivityTable");
+    if (!table) return alert("No table found.");
+
+    const visibleRows = [...table.querySelectorAll("tbody tr")].filter(r => r.style.display !== "none");
+    if (!visibleRows.length) return alert("No data to export.");
+
+    const headers = ["Student", "Chat Msgs", "Quiz Attempts", "Correct %", "Hands Raised", "Emojis", "Participation Score", "Last Active"];
+    let csv = headers.join(",") + "\n";
+    visibleRows.forEach(r => {
+      const cells = [...r.cells].map(c => `"${(c.textContent || "").replace(/"/g, '""')}"`);
+      csv += cells.join(",") + "\n";
+    });
+
+    const blob = new Blob([csv], { type: "text/csv" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "engagement_report.csv";
+    link.click();
+  }
+
+  (function hookEngagementTabReload() {
+    document.querySelectorAll(".filter-tab").forEach(tab => {
+      tab.addEventListener("click", () => {
+        if (tab.dataset.filter === "engagement") {
+          const classCode = document.getElementById("courseFilter")?.value || "all";
+          const timeRange = document.getElementById("timeFilter")?.value || "month";
+          loadEngagementData(classCode, timeRange);
+        }
+      });
+    });
+  })();
+
+  // ===== Load Focus Incidents based on session and filters =====
+  async function loadFocusIncidentsTable(courseCode = "all", timeRange = "month") {
+    console.log(`Loading incidents for course: ${courseCode}`);
+    let url = `/api/reports/focus/incidents?timeRange=${encodeURIComponent(timeRange)}`;
+
+    // If a courseCode is passed (not "all"), include it in the URL for the API request
+    if (courseCode !== "all") {
+      url += `&course_code=${encodeURIComponent(courseCode)}`;
+    }
+
+    try {
+      const res = await fetch(url);
+      const data = await res.json();
+      console.log("Focus incidents data:", data);
+      renderFocusIncidentsTable({ rows: data.incidents || [] });
+    } catch (e) {
+      console.error("Failed to load focus incidents:", e);
+      renderFocusIncidentsTable({ rows: [] });
+    }
+  }
+
+  async function loadFocusPatternChart(courseCode = "all", timeRange = "month") {
+    console.log(`Loading focus patterns for course: ${courseCode}`);
+    let url = `/api/reports/focus/patterns?timeRange=${encodeURIComponent(timeRange)}`;
+
+    // If a courseCode is passed (not "all"), include it in the URL for the API request
+    if (courseCode !== "all") {
+      url += `&course_code=${encodeURIComponent(courseCode)}`;
+    }
+
+    try {
+      const res = await fetch(url);
+      const data = await res.json();
+      console.log("Focus patterns API response:", data);
+
+      if (data && data.patterns && Array.isArray(data.patterns) && data.patterns.length > 0) {
+        console.log("Rendering chart with patterns:", data.patterns);
+        renderFocusPatternChart(data.patterns);
+      } else {
+        console.log("No patterns data available, rendering empty chart");
+        renderFocusPatternChart([]);
+      }
+    } catch (e) {
+      console.error("Failed to load focus patterns:", e);
+      renderFocusPatternChart([]);
+    }
+  }
+
+  // ===== Render Focus Incidents Table =====
+  function renderFocusIncidentsTable({ rows = [] }) {
+    const tbody = document.getElementById("focus-incidents-body");
+    if (!tbody) return;
+
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#6b7280;">No incidents.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = rows.map(r => {
+      return `
+      <tr class="focus-row" data-student="${r.studentID}">
+        <td>${r.studentID}</td>
+        <td>${r.studentName}</td>
+        <td>${r.focusPct.toFixed(2)}</td>
+        <td>${r.notFocusedPct.toFixed(2)}</td>
+        <td>${r.reminders}</td>
+        <td>${r.manualOverrideCount}</td>
+        <td>${r.finalWarnings}</td>
+      </tr>`;
+    }).join("");
+    bindFocusRowClicks(); // Add event listener for click events
+  }
+
+
+  function renderFocusPatternChart(patterns = []) {
+    const canvas = document.getElementById("focusPatternChart");
+
+    if (!canvas) {
+      console.error("Canvas element 'focusPatternChart' not found!");
+      return;
+    }
+
+    // Destroy existing chart
+    if (window.focusPatternChart instanceof Chart) {
+      window.focusPatternChart.destroy();
+    }
+
+    // Handle empty data case
+    if (patterns.length === 0) {
+      console.log("No focus pattern data to display");
+      // Show empty state chart
+      window.focusPatternChart = new Chart(canvas, {
+        type: "line",
+        data: {
+          labels: ["No Data"],
+          datasets: [{
+            label: "No Data Available",
+            data: [0],
+            borderColor: '#9CA3AF',
+            backgroundColor: 'rgba(156, 163, 175, 0.1)',
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { enabled: false }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              max: 100,
+              ticks: { callback: (value) => `${value}%` }
+            }
+          }
+        }
+      });
+      return;
+    }
+
+    console.log("Creating focus pattern chart with data:", patterns);
+
+    // *** FIXED: Use the new data format (hour, focused, not_focused) ***
+    // Filter out hours with no data for cleaner chart
+    const validPatterns = patterns.filter(p => p.totalCount > 0);
+
+    if (validPatterns.length === 0) {
+      console.log("No valid data points found");
+      return;
+    }
+
+    // Sort by hour
+    validPatterns.sort((a, b) => a.hour - b.hour);
+
+    // Prepare chart data - use the new format!
+    const labels = validPatterns.map(p => `${p.hour}:00`);
+    const focusedData = validPatterns.map(p => p.focused);     // *** FIXED ***
+    const notFocusedData = validPatterns.map(p => p.not_focused); // *** FIXED ***
+
+    // Create the chart
+    window.focusPatternChart = new Chart(canvas, {
+      type: "line",
+      data: {
+        labels: labels,
+        datasets: [
+          {
+            label: "Focused (%)",
+            data: focusedData,
+            borderColor: '#10B981',
+            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+            tension: 0.4,
+            fill: false,
+            pointBackgroundColor: '#10B981',
+            pointBorderColor: '#ffffff',
+            pointBorderWidth: 2,
+            pointRadius: 4,
+          },
+          {
+            label: "Not Focused (%)",
+            data: notFocusedData,
+            borderColor: '#EF4444',
+            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+            tension: 0.4,
+            fill: false,
+            pointBackgroundColor: '#EF4444',
+            pointBorderColor: '#ffffff',
+            pointBorderWidth: 2,
+            pointRadius: 4,
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            position: 'top',
+            labels: {
+              usePointStyle: true,
+              padding: 20
+            }
+          },
+          tooltip: {
+            callbacks: {
+              label: function (context) {
+                return `${context.dataset.label}: ${context.parsed.y.toFixed(1)}%`;
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            title: {
+              display: true,
+              text: 'Hour of Day'
+            },
+            grid: {
+              display: true,
+              color: 'rgba(0,0,0,0.1)'
+            }
+          },
+          y: {
+            beginAtZero: true,
+            max: 100,
+            title: {
+              display: true,
+              text: 'Percentage (%)'
+            },
+            ticks: {
+              callback: (value) => `${value}%`,
+            },
+            grid: {
+              display: true,
+              color: 'rgba(0,0,0,0.1)'
+            }
+          }
+        },
+        interaction: {
+          intersect: false,
+          mode: 'index'
+        }
+      }
+    });
+
+    console.log("Focus pattern chart created successfully");
+  }
+
+  // ===== Bind Click on Row to Open Student's Focus Pattern =====
+  function bindFocusRowClicks() {
+    document.querySelectorAll("#focus-incidents-body tr.focus-row").forEach(tr => {
+      tr.addEventListener("click", () => {
+        const studentName = tr.dataset.student;
+        openStudentFocusModal(studentName);
+      });
+    });
+  }
+
+  function initializeFocusTabs() {
+    document.querySelectorAll('.focus-tab-btn').forEach(btn => {
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+
+        const tabName = this.dataset.tab;
+        switchToFocusTab(tabName);
+      });
+    });
+  }
+
+  // Tab switching function
+  function switchToFocusTab(tabName) {
+    console.log('Switching to tab:', tabName);
+
+    // Remove active class from all tabs
+    document.querySelectorAll('.focus-tab-btn').forEach(btn => {
+      btn.classList.remove('active');
+      btn.style.borderBottomColor = 'transparent';
+      btn.style.color = '#6b7280';
+      btn.style.fontWeight = 'normal';
+    });
+
+    // Hide all tab contents
+    document.querySelectorAll('.focus-tab-content').forEach(content => {
+      content.style.display = 'none';
+    });
+
+    // Show selected tab content
+    const selectedTab = document.getElementById(tabName + 'Tab');
+    if (selectedTab) {
+      selectedTab.style.display = 'block';
+    }
+
+    // Activate clicked tab button
+    const activeBtn = document.querySelector(`[data-tab="${tabName}"]`);
+    if (activeBtn) {
+      activeBtn.classList.add('active');
+      activeBtn.style.borderBottomColor = '#3b82f6';
+      activeBtn.style.color = '#3b82f6';
+      activeBtn.style.fontWeight = '500';
+    }
+
+    // Resize chart if switching to chart tab
+    if (tabName === 'chart' && studentFocusChartInstance) {
+      setTimeout(() => {
+        try {
+          studentFocusChartInstance.resize();
+        } catch (e) {
+          console.log('Chart resize not needed');
+        }
+      }, 100);
+    }
+  }
+
+  async function openStudentFocusModal(studentId) {
+    console.log('Opening focus modal for student:', studentId);
+
+    const modal = document.getElementById("studentFocusModal");
+    const title = document.getElementById("studentFocusTitle");
+    const meta = document.getElementById("studentFocusMeta");
+
+    title.textContent = `Focus Pattern: ${studentId}`;
+    meta.textContent = "Loading...";
+    modal.style.display = "flex";
+
+    // Initialize tabs
+    initializeFocusTabs();
+
+    // Reset to first tab
+    switchToFocusTab('chart');
+
+    // Get current filters
+    const courseCode = document.getElementById("courseFilter")?.value || "all";
+    const timeRange = document.getElementById("timeFilter")?.value || "month";
+
+    try {
+      let url = `/api/reports/focus/student/${studentId}/pattern?timeRange=${timeRange}`;
+      if (courseCode !== "all") {
+        url += `&session_code=${courseCode}`;
+      }
+
+      console.log('Fetching from URL:', url);
+      const res = await fetch(url);
+      const data = await res.json();
+
+      console.log('Received data:', data);
+
+      if (data.error) {
+        meta.textContent = "Error loading data: " + data.error;
+        return;
+      }
+
+      // Update summary cards
+      updateSummaryCards(data.summary || {});
+
+      // Render chart
+      renderStudentFocusChart(data.chart_points || []);
+
+      // Render timeline
+      renderFocusTimeline(data.focus_timeline || []);
+
+      // Render flagged events
+      renderFlaggedEvents(data.flagged_events || []);
+
+      // Render snapshots
+      renderSnapshots(data.snapshots || []);
+
+      // Update meta info
+      const summary = data.summary || {};
+      meta.textContent = `Total Records: ${summary.total_records || 0} • Focused: ${summary.focused_percentage || 0}% • Incidents: ${summary.consecutive_incidents || 0}`;
+
+    } catch (e) {
+      console.error("Error loading student focus data:", e);
+      meta.textContent = "Error loading student focus data.";
+    }
+  }
+
+  function updateSummaryCards(summary) {
+    document.getElementById('focusRate').textContent = (summary.focused_percentage || 0) + '%';
+    document.getElementById('notFocusedRate').textContent = (summary.not_focused_percentage || 0) + '%';
+    document.getElementById('flaggedEvents').textContent = summary.total_flagged_events || 0;
+    document.getElementById('maxConsecutive').textContent = summary.max_consecutive_not_focused || 0;
+  }
+
+  function renderFocusTimeline(timeline) {
+    const container = document.getElementById('focusTimeline');
+
+    if (!timeline.length) {
+      container.innerHTML = '<p style="text-align:center; color:#6b7280; padding:40px;">No timeline data available</p>';
+      return;
+    }
+
+    container.innerHTML = timeline.map(item => {
+      const time = new Date(item.timestamp).toLocaleString();
+      const statusClass = item.focus === 'focused' ? 'focused' : 'not-focused';
+      const statusText = item.focus === 'focused' ? 'Focused' : 'Not Focused';
+      const cameraInfo = item.camera_status ? `Camera: ${item.camera_status}` : '';
+      const positionInfo = item.yaw !== undefined ? `Yaw: ${item.yaw?.toFixed(2)}, Pitch: ${item.pitch?.toFixed(2)}` : '';
+
+      return `
+      <div class="timeline-item ${statusClass}">
+        <div class="timeline-time">${time}</div>
+        <div class="timeline-status">${statusText}</div>
+        <div class="timeline-details">${[cameraInfo, positionInfo].filter(Boolean).join(' • ')}</div>
+      </div>
+    `;
+    }).join('');
+  }
+
+  function renderFlaggedEvents(events) {
+    const container = document.getElementById('flaggedEventsList');
+
+    if (!events.length) {
+      container.innerHTML = '<p style="text-align:center; color:#6b7280; padding:40px;">No flagged events</p>';
+      return;
+    }
+
+    container.innerHTML = events.map(event => {
+      const time = new Date(event.timestamp).toLocaleString();
+      const iconClass = `event-${event.type.replace('_', '-')}`;
+      const icon = getEventIcon(event.type);
+
+      return `
+      <div class="event-item ${iconClass}">
+        <div class="event-icon ${iconClass}">${icon}</div>
+        <div>
+          <div style="font-weight:500; color:#374151; margin-bottom:4px;">${event.description}</div>
+          <div style="font-size:12px; color:#6b7280;">${time}</div>
+          ${event.session_code ? `<div style="font-size:12px; color:#6b7280;">Session: ${event.session_code}</div>` : ''}
+        </div>
+      </div>
+    `;
+    }).join('');
+  }
+
+  function getEventIcon(type) {
+    switch (type) {
+      case 'camera_off': return '📷';
+      case 'not_focused': return '⚠️';
+      case 'idle': return '😴';
+      case 'inactive': return '⏸️';
+      default: return '!';
+    }
+  }
+
+  function renderSnapshots(snapshots) {
+    const container = document.getElementById('snapshotsList');
+
+    if (!snapshots.length) {
+      container.innerHTML = '<p style="text-align:center; color:#6b7280; padding:40px;">No snapshots available for this time period</p>';
+      return;
+    }
+
+    container.innerHTML = snapshots.map(snapshot => {
+      const time = new Date(snapshot.timestamp).toLocaleString();
+      const imageUrl = snapshot.image_url;
+      const reason = snapshot.reason || 'Focus Check';
+      const sessionCode = snapshot.session_code || 'Unknown';
+
+      return `
+      <div class="snapshot-item">
+        ${imageUrl ?
+          `<img src="${imageUrl}" alt="Focus Snapshot" class="snapshot-image" 
+               onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" 
+               onclick="openImageModal('${imageUrl}', '${time}', '${reason}')" 
+               style="cursor: pointer;" />
+           <div class="snapshot-placeholder" style="display:none;">
+             <span>📷</span><br>Image Not Found
+           </div>` :
+          `<div class="snapshot-placeholder">
+             <span>📷</span><br>No Image Available
+           </div>`
+        }
+        <div class="snapshot-info">
+          <div class="snapshot-time">${time}</div>
+          <div class="snapshot-reason">${reason}</div>
+          <div style="font-size:12px; color:#6b7280; margin-top:4px;">Session: ${sessionCode}</div>
+          ${snapshot.filename ? `<div style="font-size:10px; color:#9ca3af; margin-top:2px;">${snapshot.filename}</div>` : ''}
+        </div>
+      </div>
+    `;
+    }).join('');
+  }
+
+  // Function to open image in larger view
+  function openImageModal(imageUrl, timestamp, reason) {
+    const modal = document.createElement('div');
+    modal.style.cssText = `
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10000;
+    cursor: pointer;
+  `;
+
+    modal.innerHTML = `
+    <div style="max-width: 90%; max-height: 90%; background: white; border-radius: 8px; overflow: hidden;">
+      <div style="padding: 16px; border-bottom: 1px solid #e5e7eb;">
+        <h3 style="margin: 0; color: #374151;">Focus Snapshot</h3>
+        <p style="margin: 8px 0 0 0; color: #6b7280; font-size: 14px;">${timestamp} - ${reason}</p>
+      </div>
+      <img src="${imageUrl}" alt="Focus Snapshot" style="max-width: 100%; height: auto; display: block;" />
+    </div>
+  `;
+
+    modal.addEventListener('click', () => {
+      document.body.removeChild(modal);
+    });
+
+    document.body.appendChild(modal);
+  }
+
+  function renderStudentFocusChart(chartPoints) {
+    const canvas = document.getElementById("studentFocusChart");
+    if (!canvas) {
+      console.error('Canvas not found');
+      return;
+    }
+
+    // Destroy existing chart completely
+    if (studentFocusChartInstance) {
+      try {
+        studentFocusChartInstance.destroy();
+      } catch (e) {
+        console.log('Chart destroy not needed');
+      }
+      studentFocusChartInstance = null;
+    }
+
+    if (!chartPoints.length) {
+      console.log('No chart points available');
+      studentFocusChartInstance = new Chart(canvas, {
+        type: "line",
+        data: {
+          labels: ["No Data"],
+          datasets: [{
+            label: "No Data",
+            data: [0],
+            borderColor: '#9ca3af',
+            backgroundColor: 'rgba(156, 163, 175, 0.1)'
+          }]
+        },
+        options: {
+          responsive: false,
+          maintainAspectRatio: false,
+          animation: false,
+          plugins: {
+            legend: { display: false }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              max: 100
+            }
+          }
+        }
+      });
+      return;
+    }
+
+    const labels = chartPoints.map(p => p.hour);
+    const focusedData = chartPoints.map(p => p.focused);
+    const notFocusedData = chartPoints.map(p => p.not_focused);
+
+    console.log('Creating chart with data:', { labels, focusedData, notFocusedData });
+
+    studentFocusChartInstance = new Chart(canvas, {
+      type: "line",
+      data: {
+        labels: labels,
+        datasets: [
+          {
+            label: "Focused (%)",
+            data: focusedData,
+            borderColor: '#10b981',
+            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+            tension: 0.4,
+            fill: false,
+            pointBackgroundColor: '#10b981',
+            pointBorderColor: '#ffffff',
+            pointBorderWidth: 2,
+            pointRadius: 4
+          },
+          {
+            label: "Not Focused (%)",
+            data: notFocusedData,
+            borderColor: '#ef4444',
+            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+            tension: 0.4,
+            fill: false,
+            pointBackgroundColor: '#ef4444',
+            pointBorderColor: '#ffffff',
+            pointBorderWidth: 2,
+            pointRadius: 4
+          }
+        ]
+      },
+      options: {
+        responsive: false,
+        maintainAspectRatio: false,
+        animation: false,
+        plugins: {
+          legend: {
+            position: "top",
+            labels: {
+              usePointStyle: true,
+              padding: 20
+            }
+          },
+          tooltip: {
+            callbacks: {
+              label: function (context) {
+                return `${context.dataset.label}: ${context.parsed.y.toFixed(1)}%`;
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            title: {
+              display: true,
+              text: 'Hour of Day'
+            }
+          },
+          y: {
+            beginAtZero: true,
+            max: 100,
+            title: {
+              display: true,
+              text: 'Percentage (%)'
+            },
+            ticks: {
+              callback: (value) => `${value}%`
+            }
+          }
+        }
+      }
+    });
+  }
+
+  function closeStudentFocusModal() {
+    // Destroy chart when closing modal
+    if (studentFocusChartInstance) {
+      try {
+        studentFocusChartInstance.destroy();
+      } catch (e) {
+        console.log('Chart destroy not needed');
+      }
+      studentFocusChartInstance = null;
+    }
+
+    document.getElementById("studentFocusModal").style.display = "none";
+  }
+
+</script>
+{% endblock %}
