@@ -720,7 +720,6 @@ def get_notifications():
             time_left = expires_at - datetime.datetime.utcnow() if expires_at else datetime.timedelta(0)
             minutes_left = max(0, int(time_left.total_seconds() / 60))
             
-            # 📊 GET REAL ATTEMPT DATA FROM NOTIFICATION
             kick_number = notification.get('kick_number', 1)
             attempts_left = notification.get('attempts_left', 2)
             
@@ -733,7 +732,7 @@ def get_notifications():
                 "rejoin_token": notification.get('rejoin_token'),
                 "session_code": notification.get('session_code'),
                 "minutes_left": minutes_left,
-                "attempts_left": attempts_left,  # ✅ Real attempt tracking
+                "attempts_left": attempts_left,  
                 "kick_number": kick_number
             })
         elif notification.get('type') == 'blocked':
@@ -787,7 +786,7 @@ def rejoin_session(token):
         
         # Create a rejoin attempt log
         mongo.db.notifications.insert_one({
-            'title': '✅ Session Rejoined',
+            'title': 'Session Rejoined',
             'content': f'You successfully rejoined session {session_code}',
             'recipientID': current_user.student_id,
             'isRead': True,  # Auto-mark as read
@@ -5155,10 +5154,10 @@ def attendance_detail():
     student = str(student)
     session_param = str(session_param)
 
-    # 1) Assume the param is classCode (this is what attendance.sessionID stores)
+    # Assume the param is classCode (this is what attendance.sessionID stores)
     rec = mongo.db.attendance.find_one({"studentID": student, "sessionID": session_param})
 
-    # 2) Fallback: if the param was a real sessionID, map to classCode then look up attendance
+    # Fallback: if the param was a real sessionID, map to classCode then look up attendance
     if not rec:
         sess = mongo.db.session.find_one({"sessionID": session_param}) or {}
         cc = sess.get("classCode")
@@ -5391,22 +5390,22 @@ def get_focus_patterns():
         if course_code and course_code.strip():
             print(f"Applying course filter for classCode: {course_code}")
             
-            # Step 1: Check basic focus records with time filter
+            # Check basic focus records with time filter
             basic_focus_count = mongo.db.focus.count_documents(base_query)
             print(f"Step 1 - Focus records with time filter: {basic_focus_count}")
             
-            # Step 2: Check focus records with session_code filter (no time filter)
+            # Check focus records with session_code filter (no time filter)
             session_focus_count = mongo.db.focus.count_documents({"session_code": course_code})
             print(f"Step 2 - Focus records with session_code '{course_code}': {session_focus_count}")
             
-            # Step 3: Check focus records with BOTH filters
+            # Check focus records with BOTH filters
             combined_focus_count = mongo.db.focus.count_documents({
                 **base_query,
                 "session_code": course_code
             })
             print(f"Step 3 - Focus records with both time + session filter: {combined_focus_count}")
             
-            # Step 4: Check if session exists
+            # Check if session exists
             session_exists = mongo.db.sessions.find_one({"classCode": course_code})
             print(f"Step 4 - Session with classCode '{course_code}' exists: {session_exists is not None}")
             if session_exists:
@@ -5629,7 +5628,7 @@ def get_student_focus_pattern(student_id):
         
         print(f"Base query: {base_query}")
         
-        # 1. Get all focus records for this student
+        # Get all focus records for this student
         focus_records = list(mongo.db.focus.find(base_query).sort("timestamp", 1))
         print(f"Found {len(focus_records)} focus records")
         
@@ -5653,7 +5652,7 @@ def get_student_focus_pattern(student_id):
                 "snapshots": []
             })
         
-        # 2. Process focus timeline and flagged events
+        # Process focus timeline and flagged events
         focus_timeline = []
         flagged_events = []
         focus_by_hour = {}
@@ -5714,7 +5713,7 @@ def get_student_focus_pattern(student_id):
                     "session_code": record.get("session_code")
                 })
         
-        # 3. Create hourly chart data
+        # Create hourly chart data
         chart_points = []
         for hour in range(24):
             if hour in focus_by_hour:
@@ -5729,7 +5728,7 @@ def get_student_focus_pattern(student_id):
                     "total_records": data["total"]
                 })
         
-        # 4. Get snapshots from filesystem
+        # Get snapshots from filesystem
         snapshots = []
         try:  
             # Path to focus snapshots directory
@@ -5807,7 +5806,7 @@ def get_student_focus_pattern(student_id):
             print(f"Traceback: {traceback.format_exc()}")
             snapshots = []
         
-        # 5. Calculate summary statistics
+        # Calculate summary statistics
         total_records = len(focus_records)
         focused_count = sum(1 for r in focus_records if r["focus"] == "focused")
         not_focused_count = total_records - focused_count
