@@ -839,7 +839,7 @@ def mark_notification_read(notification_id):
             return jsonify({'success': True})
             
         else:
-            # Handle regular notifications (your existing logic)
+            # Handle regular notifications 
             result = mongo.db.notifications.update_one(
                 {'_id': ObjectId(notification_id), 'recipientID': current_user.student_id},
                 {'$set': {'isRead': True}}
@@ -883,7 +883,7 @@ def get_lecturer_courses():
       
         courses = list(mongo.db.course.find(
             {"courseID": {"$in": course_ids}},
-            {"_id": 0, "courseID": 1, "title": 1}  # Note: using "title" not "courseName"
+            {"_id": 0, "courseID": 1, "title": 1}  
         ))
         
        
@@ -891,8 +891,8 @@ def get_lecturer_courses():
         for course in courses:
             formatted_courses.append({
                 "id": course.get("courseID"),
-                "name": course.get("title"),  # Using "title" field from your schema
-                "code": course.get("courseID")  # courseID can serve as code
+                "name": course.get("title"), 
+                "code": course.get("courseID")  
             })
         
         return jsonify({"courses": formatted_courses}), 200
@@ -951,7 +951,7 @@ def create_notification():
         for student_id in student_ids:
             notification_doc = {
                 "title": title,
-                "content": content,  # Make sure this matches your frontend
+                "content": content, 
                 "recipientID": student_id,
                 "senderID": current_user.lecturer_id,
                 "isRead": False,
@@ -4365,7 +4365,7 @@ def lecturer_session_room(session_id):
     if not s:
         return "Session not found", 404
 
-    # if the session has no lecturer yet, attach this lecturer (consistent with your student lobby logic)
+    # if the session has no lecturer yet, attach this lecturer 
     if not s.get("lecturerID"):
         mongo.db.session.update_one({"sessionID": session_id}, {"$set": {"lecturerID": lecturer_id}})
         s["lecturerID"] = lecturer_id
@@ -4543,7 +4543,7 @@ def api_quiz_results(quiz_id):
         if sid:
             student_ids.add(sid)
 
-        # totalScore is number of correct answers in your schema
+        
         try:
             total_scores.append(int(r.get("totalScore") or 0))
         except Exception:

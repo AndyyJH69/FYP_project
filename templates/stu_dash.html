@@ -344,7 +344,7 @@
           data.notifications.forEach(notification => {
             const notificationItem = document.createElement("div");
 
-            // ADD THIS: Check notification type and create appropriate layout
+            // Check notification type and create appropriate layout
             if (notification.type === 'rejoin') {
               notificationItem.classList.add("notification-item", "notification-rejoin");
               notificationItem.innerHTML = `
@@ -385,7 +385,7 @@
                 </div>
               `;
             } else {
-              // Regular notification layout (your existing code)
+              // Regular notification layout
               notificationItem.classList.add("notification-item");
               notificationItem.innerHTML = `
                 <div class="notification-content">

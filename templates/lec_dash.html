@@ -638,9 +638,6 @@
     // Simulate starting session
     showToast('Live session started successfully!');
     closeStartSessionModal();
-
-    // In real implementation, redirect to session page
-    // window.location.href = '/lecturer/session/live';
   }
 
   function handleSendNotification(event) {
@@ -669,9 +666,7 @@
     event.preventDefault();
 
     if (confirm('Are you sure you want to logout?')) {
-      // In real implementation, handle logout
       showToast('Logging out...');
-      // window.location.href = '/logout';
     }
   }
 
@@ -745,7 +740,7 @@
     }
   }
 
-  // Additional CSS for modals (add this to your existing CSS)
+  // Additional CSS for modals
   const additionalCSS = `
     .modal {
         position: fixed;
@@ -832,8 +827,6 @@
         showToast('Course created successfully!');
         closeCreateCourseModal();
 
-        // In real implementation, submit to server
-        // this.submit();
       });
     }
   });
@@ -901,7 +894,7 @@
       title: title,
       content: content,
       course_id: courseId,
-      student_ids: [] // Empty array - backend will handle getting students
+      student_ids: []
     };
 
     // Send notification to backend
@@ -940,8 +933,8 @@
   const notificationData = {
     course_id: selectedCourse,  // Make sure this matches backend expectation
     title: title,
-    content: message,  // or "message" - make sure it matches backend
-    // Add any other required fields
+    content: message,  
+
   };
 
   fetch('/lecturer/create_notification', {

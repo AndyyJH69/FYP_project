@@ -526,7 +526,7 @@
     loadAttendanceData(classCode, timeRange, status);
     loadEngagementData(classCode, timeRange);
     loadFocusIncidentsTable(classCode, timeRange);
-    loadFocusPatternChart(classCode, timeRange); // Make sure this is called
+    loadFocusPatternChart(classCode, timeRange); 
   }
 
   // ===== Render attendance table =====
@@ -556,8 +556,6 @@
     rows.forEach(r => {
       const total = Number.isFinite(r.totalDurationMin) ? r.totalDurationMin : 0;
       const idle = Number.isFinite(r.idleMin) ? r.idleMin : 0;
-
-      // Category for your filter (kept same logic)
       let percent = 0;
       if (total + idle > 0) percent = (total / (total + idle)) * 100;
       let category = "Needs Attention";
@@ -581,7 +579,7 @@
     });
   }
 
-  // ===== Search + filter (kept your function name) =====
+  // ===== Search + filter  =====
   function filterAttendanceTable() {
     const searchVal = document.getElementById("attendanceSearch")?.value.toLowerCase() || "";
     const filterVal = document.getElementById("attendanceStatusFilter")?.value || "all";
@@ -619,7 +617,7 @@
     link.click();
   }
 
-  // ===== Placeholder handlers you referenced =====
+  // ===== Placeholder handlers  =====
   function exportReports() {
   }
 
@@ -696,11 +694,11 @@
   async function loadEngagementData(classOrCourse = "all", timeRange = "month") {
     try {
       const params = new URLSearchParams({
-        course_id: classOrCourse,  // or class_code if you’re filtering by class
+        course_id: classOrCourse,  
         timeRange
       });
 
-      // show loading state (optional)
+      // show loading state
       renderEngagementChart({ loading: true });
 
       const res = await fetch(`/api/engagement/activities?` + params.toString());
@@ -735,9 +733,6 @@
     // loading placeholder
     if (input.loading) return;
 
-    // Accept either:
-    //  - input.totals = {...}
-    //  - input.chart.values = {...}  (raw API payload)
     const valsRaw =
       (input && input.totals) ||
       (input && input.chart && input.chart.values) ||
@@ -822,20 +817,20 @@
     } else {
       tableBody.innerHTML = "";
 
-      // CHANGED: track correct answers and total answers (not attempts)
+      // track correct answers and total answers (not attempts)
       let totalCorrectAnswers = 0;   // <—
       let totalAnswers = 0;          // <—
       let scoreAccumulator = 0;
 
       rows.forEach(r => {
-        // CHANGED: per-row % uses answer counts if present
-        const ansOk = Number(r.quizCorrectCount ?? 0);        // <—
-        const ansAll = Number(r.quizAnswerCount ?? 0);        // <—
+        // per-row % uses answer counts if present
+        const ansOk = Number(r.quizCorrectCount ?? 0);        
+        const ansAll = Number(r.quizAnswerCount ?? 0);       
         const quizPct = ansAll ? (ansOk / ansAll) * 100
           : (Number.isFinite(r.quizCorrectRate) ? (r.quizCorrectRate * 100) : 0);
 
-        totalCorrectAnswers += ansOk; // <—
-        totalAnswers += ansAll; // <—
+        totalCorrectAnswers += ansOk; 
+        totalAnswers += ansAll; 
         scoreAccumulator += Number.isFinite(r.participationScore) ? r.participationScore : 0;
 
         const tr = document.createElement("tr");
@@ -858,9 +853,9 @@
       if (tHands) tHands.textContent = (totals?.handsRaised ?? 0);
       if (tEmojis) tEmojis.textContent = (totals?.emojisSent ?? 0);
 
-      // CHANGED: overall Correct % uses sum(correct answers) / sum(total answers)
+      // overall Correct % uses sum(correct answers) / sum(total answers)
       if (tCorrect) {
-        const overallRate = totalAnswers ? (totalCorrectAnswers / totalAnswers) * 100 : 0; // <—
+        const overallRate = totalAnswers ? (totalCorrectAnswers / totalAnswers) * 100 : 0; 
         tCorrect.textContent = `${overallRate.toFixed(0)}%`;
       }
 
@@ -1060,8 +1055,8 @@
 
     // Prepare chart data - use the new format!
     const labels = validPatterns.map(p => `${p.hour}:00`);
-    const focusedData = validPatterns.map(p => p.focused);     // *** FIXED ***
-    const notFocusedData = validPatterns.map(p => p.not_focused); // *** FIXED ***
+    const focusedData = validPatterns.map(p => p.focused);     
+    const notFocusedData = validPatterns.map(p => p.not_focused); 
 
     // Create the chart
     window.focusPatternChart = new Chart(canvas, {

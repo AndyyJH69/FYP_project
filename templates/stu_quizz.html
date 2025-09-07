@@ -302,7 +302,6 @@
                 this.classList.add('active');
 
                 const filter = this.getAttribute('data-filter');
-                // re-query NOW (cards are added later)
                 const quizCards = document.querySelectorAll('.quiz-result-card');
 
                 quizCards.forEach(card => {
@@ -317,7 +316,7 @@
             });
         });
 
-        loadResults(); // keep this call
+        loadResults(); 
     });
 
     function letterToIndex(letter) {
@@ -375,9 +374,6 @@
 
         (qd.data ? qd.data.questions : qd.questions || []).forEach((q, qIdx) => {
             const opts = q.options || [];
-            // Accept both shapes:
-            //  - New: q.correctIndex / response.selectedIndex
-            //  - Old: letters: q.correctOption / response.selectedLetter
             const correctIdx = Number.isInteger(q.correctIndex)
                 ? q.correctIndex
                 : letterToIndex(q.correctOption || q.correctAnswer);
@@ -503,7 +499,7 @@
             res = await fetch('/api/student/quiz-results', { credentials: 'same-origin' });
 
             if (!res.ok) {
-                const txt = await res.text();                 // <-- if it’s HTML (redirect/error), you’ll see it
+                const txt = await res.text();                
                 console.error('Results HTTP', res.status, txt);
                 throw new Error(`HTTP ${res.status}`);
             }
